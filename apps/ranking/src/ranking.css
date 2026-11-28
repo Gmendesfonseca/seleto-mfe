@@ -99,7 +99,7 @@
   font-size: 0.8125rem;
 }
 .bar--large {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 .bar__track {
@@ -142,7 +142,7 @@
 }
 @media (max-width: 480px) {
   .bar {
-    grid-template-columns: 76px 1fr 48px;
+    grid-template-columns: 96px 1fr 44px;
   }
   .row__head {
     flex-wrap: wrap;
