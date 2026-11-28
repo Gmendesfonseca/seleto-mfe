@@ -1,0 +1,33 @@
+import { defineConfig } from '@rsbuild/core';
+import { pluginReact } from '@rsbuild/plugin-react';
+import { pluginModuleFederation } from '@module-federation/rsbuild-plugin';
+
+const REACT_VERSION = '19.3.1';
+const PORT = 3001;
+const ORIGIN = `http://localhost:${PORT}`;
+
+export default defineConfig({
+  plugins: [
+    pluginReact(),
+    pluginModuleFederation({
+      name: 'ranking',
+      exposes: {
+        './RankingPage': './src/RankingPage.tsx',
+      },
+      shared: {
+        react: { singleton: true, requiredVersion: REACT_VERSION },
+        'react-dom': { singleton: true, requiredVersion: REACT_VERSION },
+      },
+    }),
+  ],
+  server: {
+    port: PORT,
+    cors: { origin: ['http://localhost:5173', 'http://localhost:4173'] },
+  },
+  dev: {
+    assetPrefix: ORIGIN,
+  },
+  output: {
+    assetPrefix: ORIGIN,
+  },
+});
