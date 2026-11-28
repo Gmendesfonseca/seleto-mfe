@@ -58,10 +58,10 @@ test('host and remote share one React instance', async ({ page }) => {
 
   expect(await page.evaluate(() => (window as any).__reactDomInjections)).toBe(1);
 
-  // The remote must not have downloaded a fallback copy of react-dom.
+  // The remote must not have downloaded a fallback copy of react-dom (it references the devtools hook).
   for (const url of remoteScripts) {
     const body = await (await page.request.get(url)).text();
-    expect(body, url).not.toContain('react-dom.production');
+    expect(body, url).not.toContain('__REACT_DEVTOOLS_GLOBAL_HOOK__');
   }
 });
 
