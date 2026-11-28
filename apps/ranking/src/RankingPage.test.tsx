@@ -1,0 +1,129 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import RankingPage from './RankingPage';
+import type { CandidateMatch } from './types';
+
+const baseProps = { vacancyId: 'v-1', apiUrl: 'http://api.test/api/v1', token: 'secret-token' };
+
+function candidate(id: string, matchScore: number | string): CandidateMatch {
+  return {
+    id,
+    personId: `person-${id}`,
+    vacancyId: 'v-1',
+    matchScore,
+    competenceScore: 50,
+    experienceScore: 50,
+    educationScore: 50,
+    locationScore: 50,
+    salaryScore: 50,
+    matchedCompetences: 2,
+    totalRequiredCompetences: 4,
+    calculatedAt: '2026-11-20T12:00:00.000Z',
+    displayName: id,
+  };
+}
+
+function rowNames() {
+  return screen
+    .getAllByTestId('ranking-row')
+    .map((row) => within(row).getByRole('heading').textContent);
+}
+
+function mockFetchOnce(body: unknown, init: { ok?: boolean; status?: number } = {}) {
+  const fetchMock = vi.fn().mockResolvedValue({
+    ok: init.ok ?? true,
+    status: init.status ?? 200,
+    json: async () => body,
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+describe('RankingPage', () => {
+  beforeEach(() => vi.unstubAllGlobals());
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('lists the fixture candidates ordered by match score, highest first', () => {
+    render(<RankingPage {...baseProps} useFixtures />);
+    expect(rowNames()).toEqual([
+      'Ana Souza',
+      'Diego Alves',
+      'Bruno Lima',
+      'Carla Mota',
+      'Elisa Prado',
+    ]);
+  });
+
+  it('does not call the API in fixture mode', () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    render(<RankingPage {...baseProps} useFixtures />);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('sorts numeric-string scores numerically, not lexicographically', async () => {
+    mockFetchOnce([candidate('low', '9.5'), candidate('high', '73.32'), candidate('mid', 58.77)]);
+    render(<RankingPage {...baseProps} />);
+    await screen.findAllByTestId('ranking-row');
+    expect(rowNames()).toEqual(['high', 'mid', 'low']);
+  });
+
+  it('reverses the order with the sort toggle', async () => {
+    const user = userEvent.setup();
+    render(<RankingPage {...baseProps} useFixtures />);
+    await user.click(screen.getByRole('button', { name: 'Highest score first' }));
+    expect(rowNames()[0]).toBe('Elisa Prado');
+    expect(screen.getByRole('button', { name: 'Lowest score first' })).toBeInTheDocument();
+  });
+
+  it('shows the per-dimension breakdown for each candidate', () => {
+    render(<RankingPage {...baseProps} useFixtures />);
+    const [first] = screen.getAllByTestId('ranking-row');
+    for (const label of ['Competences', 'Experience', 'Education', 'Location', 'Salary']) {
+      expect(within(first).getByRole('progressbar', { name: label })).toBeInTheDocument();
+    }
+    expect(within(first).getByRole('progressbar', { name: 'Match score' })).toHaveValue(73.32);
+  });
+
+  it('shows a loading state, then the ranking', async () => {
+    mockFetchOnce([candidate('a', 10)]);
+    render(<RankingPage {...baseProps} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Loading candidates');
+    await screen.findByTestId('ranking-row');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('requests best-candidates with the limit and the bearer token', async () => {
+    const fetchMock = mockFetchOnce([]);
+    render(<RankingPage {...baseProps} />);
+    await screen.findByText(/No candidates/);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('http://api.test/api/v1/vacancies/v-1/best-candidates?limit=20');
+    expect(init.headers.Authorization).toBe('Bearer secret-token');
+  });
+
+  it('shows an empty state when the vacancy has no matches', async () => {
+    mockFetchOnce([]);
+    render(<RankingPage {...baseProps} />);
+    expect(await screen.findByText(/No candidates have been matched/)).toBeInTheDocument();
+    expect(screen.queryByTestId('ranking-row')).not.toBeInTheDocument();
+  });
+
+  it('shows an error with a retry that recovers', async () => {
+    const user = userEvent.setup();
+    mockFetchOnce({}, { ok: false, status: 500 });
+    render(<RankingPage {...baseProps} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('status 500');
+
+    mockFetchOnce([candidate('a', 10)]);
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.getAllByTestId('ranking-row')).toHaveLength(1));
+  });
+
+  it('treats a non-array response as an error', async () => {
+    mockFetchOnce({ message: 'nope' });
+    render(<RankingPage {...baseProps} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('expected an array');
+  });
+});
