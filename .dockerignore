@@ -1,0 +1,17 @@
+**/node_modules
+**/dist
+**/@mf-types
+**/@mf-types.zip
+**/@mf-types.d.ts
+**/.__mf__temp
+.git
+.github
+docs
+e2e
+playwright-report
+test-results
+*.log
+.env*
+!apps/host/.env.example
+Dockerfile
+.dockerignore
