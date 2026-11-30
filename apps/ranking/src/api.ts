@@ -3,19 +3,29 @@ import type { CandidateMatch } from './types';
 export const BEST_CANDIDATES_LIMIT = 20;
 
 // The API nests the dimension scores under scoreBreakdown and names the counts differently.
-interface ApiCandidateMatch extends Partial<CandidateMatch> {
+interface ApiCandidateMatch extends Partial<Omit<CandidateMatch, 'vacancyTitle'>> {
   scoreBreakdown?: Record<
     'competence_match' | 'experience_match' | 'education_match' | 'location_match' | 'salary_match',
     number | string
   >;
   matchedCompetencesCount?: number;
   totalCompetencesCount?: number;
+  candidateName?: string | null;
+  vacancyTitle?: string | null;
 }
 
 export function toCandidateMatch(match: ApiCandidateMatch): CandidateMatch {
-  const { scoreBreakdown: breakdown, matchedCompetencesCount, totalCompetencesCount } = match;
+  const {
+    scoreBreakdown: breakdown,
+    matchedCompetencesCount,
+    totalCompetencesCount,
+    candidateName,
+    vacancyTitle,
+  } = match;
   return {
     ...match,
+    displayName: match.displayName ?? candidateName ?? undefined,
+    vacancyTitle: vacancyTitle ?? undefined,
     competenceScore: match.competenceScore ?? breakdown?.competence_match ?? 0,
     experienceScore: match.experienceScore ?? breakdown?.experience_match ?? 0,
     educationScore: match.educationScore ?? breakdown?.education_match ?? 0,

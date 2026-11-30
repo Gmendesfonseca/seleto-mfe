@@ -45,6 +45,8 @@ export default function RankingPage(props: RankingPageProps) {
   const { state, retry } = useCandidates(props);
   const [direction, setDirection] = useState<'desc' | 'asc'>('desc');
 
+  const vacancyTitle = state.status === 'success' ? state.candidates[0]?.vacancyTitle : undefined;
+
   const sorted = useMemo(
     () => (state.status === 'success' ? sortByScore(state.candidates, direction) : []),
     [state, direction],
@@ -55,7 +57,7 @@ export default function RankingPage(props: RankingPageProps) {
       <header className="ranking__header">
         <div>
           <h2 id="ranking-title">Candidate ranking</h2>
-          <p className="ranking__subtitle">Vacancy {props.vacancyId}</p>
+          <p className="ranking__subtitle">{vacancyTitle ?? `Vacancy ${props.vacancyId}`}</p>
         </div>
         {state.status === 'success' && sorted.length > 1 && (
           <button

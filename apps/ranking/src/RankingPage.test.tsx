@@ -130,6 +130,42 @@ describe('RankingPage', () => {
     expect(scores).toEqual([73.32, 79.55, 50, 60, 100, 100]);
   });
 
+  it('shows the candidate name and the vacancy title the API provides', async () => {
+    mockFetchOnce([
+      {
+        id: 'm-1',
+        personId: '96d33468-aaaa-bbbb-cccc-000000000000',
+        vacancyId: 'v-1',
+        matchScore: 70,
+        candidateName: 'Ana Souza',
+        vacancyTitle: 'Backend Engineer',
+      },
+    ]);
+    render(<RankingPage {...baseProps} />);
+    expect(await screen.findByRole('heading', { name: 'Ana Souza' })).toBeInTheDocument();
+    expect(screen.getByText('Backend Engineer')).toBeInTheDocument();
+    expect(screen.queryByText(/Candidate 96d33468/)).not.toBeInTheDocument();
+  });
+
+  it('falls back to the short id and the vacancy id when the API sends no names', async () => {
+    mockFetchOnce([
+      {
+        id: 'm-1',
+        personId: '96d33468-aaaa-bbbb-cccc-000000000000',
+        vacancyId: 'v-1',
+        matchScore: 70,
+      },
+    ]);
+    render(<RankingPage {...baseProps} />);
+    expect(await screen.findByRole('heading', { name: 'Candidate 96d33468' })).toBeInTheDocument();
+    expect(screen.getByText('Vacancy v-1')).toBeInTheDocument();
+  });
+
+  it('shows the vacancy title in fixture mode', () => {
+    render(<RankingPage {...baseProps} useFixtures />);
+    expect(screen.getByText('Senior Backend Engineer')).toBeInTheDocument();
+  });
+
   it('shows an empty state when the vacancy has no matches', async () => {
     mockFetchOnce([]);
     render(<RankingPage {...baseProps} />);
