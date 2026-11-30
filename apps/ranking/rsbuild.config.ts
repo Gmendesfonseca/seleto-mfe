@@ -4,7 +4,8 @@ import { pluginModuleFederation } from '@module-federation/rsbuild-plugin';
 
 const REACT_VERSION = '19.3.1';
 const PORT = 3001;
-const ORIGIN = `http://localhost:${PORT}`;
+// Overridden in the container image, where the remote is served next to the host.
+const ORIGIN = process.env.RANKING_PUBLIC_URL ?? `http://localhost:${PORT}`;
 
 export default defineConfig({
   plugins: [
