@@ -85,6 +85,30 @@ pnpm dev
 The remote calls `GET {VITE_API_URL}/vacancies/:id/best-candidates?limit=20` with
 `Authorization: Bearer <token>`. Use a real vacancy id in the URL.
 
+### Docker image
+
+One image serves the host at `/` and the remote at `/remote/` from the same origin (nginx on port
+80), so nothing in the build depends on a host name or port.
+
+```sh
+docker build -t seleto-mfe .
+docker run --rm -p 8080:80 seleto-mfe          # fixture mode, open http://localhost:8080/vacancies/demo/ranking
+```
+
+The API base URL and credentials are read when the container starts and written to `/config.js`
+(the build-time `VITE_*` values stay as the fallback for dev and previews):
+
+| Variable                                      | Meaning                                                                        |
+| --------------------------------------------- | ------------------------------------------------------------------------------ |
+| `SELETO_API_URL`                              | API base URL as the browser reaches it. Fixtures are used while it is unset    |
+| `SELETO_API_TOKEN`                            | Bearer token passed to the ranking remote                                      |
+| `SELETO_LOGIN_EMAIL`, `SELETO_LOGIN_PASSWORD` | Instead of a token: sign in at start and link the sidebar to the first vacancy |
+| `SELETO_API_INTERNAL_URL`                     | API base URL as the container reaches it (defaults to `SELETO_API_URL`)        |
+| `SELETO_VACANCY_ID`                           | Vacancy the sidebar link opens (defaults to the first one found at sign-in)    |
+| `SELETO_USE_FIXTURES`                         | `true` or `false`, overrides the default above                                 |
+
+The API must allow the page's origin through CORS.
+
 ### Other scripts
 
 | Script                            | What it does                                                        |
