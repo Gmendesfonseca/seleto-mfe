@@ -2,6 +2,7 @@ import type { CandidateMatch } from './types';
 
 const base = {
   vacancyId: 'vacancy-demo',
+  vacancyTitle: 'Senior Backend Engineer',
   totalRequiredCompetences: 8,
   calculatedAt: '2026-11-20T12:00:00.000Z',
 };

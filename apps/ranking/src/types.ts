@@ -12,8 +12,9 @@ export interface CandidateMatch {
   matchedCompetences: number;
   totalRequiredCompetences: number;
   calculatedAt: string;
-  /** Fixture-only convenience; the API exposes just `personId`. */
+  /** Candidate name (the API's `candidateName`); absent when the API has none. */
   displayName?: string;
+  vacancyTitle?: string;
 }
 
 export interface RankingPageProps {
