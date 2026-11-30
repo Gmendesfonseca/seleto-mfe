@@ -77,7 +77,7 @@ Open http://localhost:5173/vacancies/demo/ranking. The remote renders five fixtu
 
 ```sh
 VITE_USE_FIXTURES=false \
-VITE_API_URL=http://localhost:3000/api/v1 \
+VITE_API_URL=http://localhost:5000/api/v1 \
 VITE_API_TOKEN=<a valid JWT> \
 pnpm dev
 ```
