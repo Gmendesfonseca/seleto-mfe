@@ -103,6 +103,33 @@ describe('RankingPage', () => {
     expect(init.headers.Authorization).toBe('Bearer secret-token');
   });
 
+  it('reads the dimension scores and counts from the nested API shape', async () => {
+    mockFetchOnce([
+      {
+        id: 'm-1',
+        personId: 'person-1',
+        vacancyId: 'v-1',
+        matchScore: '73.32',
+        scoreBreakdown: {
+          competence_match: 79.55,
+          experience_match: 50,
+          education_match: 60,
+          location_match: 100,
+          salary_match: 100,
+        },
+        matchedCompetencesCount: 3,
+        totalCompetencesCount: 5,
+      },
+    ]);
+    render(<RankingPage {...baseProps} />);
+    const row = await screen.findByTestId('ranking-row');
+    expect(within(row).getByText('3/5 competences')).toBeInTheDocument();
+    const scores = within(row)
+      .getAllByRole('progressbar')
+      .map((bar) => (bar as HTMLProgressElement).value);
+    expect(scores).toEqual([73.32, 79.55, 50, 60, 100, 100]);
+  });
+
   it('shows an empty state when the vacancy has no matches', async () => {
     mockFetchOnce([]);
     render(<RankingPage {...baseProps} />);
