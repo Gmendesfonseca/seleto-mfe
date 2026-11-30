@@ -1,5 +1,24 @@
+interface RuntimeConfig {
+  apiUrl?: string;
+  token?: string;
+  useFixtures?: boolean;
+  demoVacancyId?: string;
+}
+
+declare global {
+  interface Window {
+    __SELETO_CONFIG__?: RuntimeConfig;
+  }
+}
+
+// /config.js sets window.__SELETO_CONFIG__ before the app loads; the container entrypoint
+// regenerates it at start so one image can point at any API. Build-time VITE_* values are the
+// fallback for dev and previews.
+const runtime = window.__SELETO_CONFIG__ ?? {};
+
 export const config = {
-  useFixtures: import.meta.env.VITE_USE_FIXTURES === 'true',
-  apiUrl: import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api/v1',
-  token: import.meta.env.VITE_API_TOKEN ?? '',
+  useFixtures: runtime.useFixtures ?? import.meta.env.VITE_USE_FIXTURES === 'true',
+  apiUrl: runtime.apiUrl ?? import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api/v1',
+  token: runtime.token ?? import.meta.env.VITE_API_TOKEN ?? '',
+  demoVacancyId: runtime.demoVacancyId ?? 'demo',
 };

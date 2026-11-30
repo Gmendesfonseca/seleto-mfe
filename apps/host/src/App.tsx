@@ -1,7 +1,6 @@
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { config } from './config';
 import { RankingRoute } from './RankingRoute';
-
-const DEMO_VACANCY = 'demo';
 
 function Home() {
   return (
@@ -37,7 +36,7 @@ export function App() {
         <NavLink to="/" end>
           Overview
         </NavLink>
-        <NavLink to={`/vacancies/${DEMO_VACANCY}/ranking`}>Vacancy ranking</NavLink>
+        <NavLink to={`/vacancies/${config.demoVacancyId}/ranking`}>Vacancy ranking</NavLink>
       </nav>
       <main id="content" className="shell__content">
         <Routes>

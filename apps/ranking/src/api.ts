@@ -2,6 +2,30 @@ import type { CandidateMatch } from './types';
 
 export const BEST_CANDIDATES_LIMIT = 20;
 
+// The API nests the dimension scores under scoreBreakdown and names the counts differently.
+interface ApiCandidateMatch extends Partial<CandidateMatch> {
+  scoreBreakdown?: Record<
+    'competence_match' | 'experience_match' | 'education_match' | 'location_match' | 'salary_match',
+    number | string
+  >;
+  matchedCompetencesCount?: number;
+  totalCompetencesCount?: number;
+}
+
+export function toCandidateMatch(match: ApiCandidateMatch): CandidateMatch {
+  const { scoreBreakdown: breakdown, matchedCompetencesCount, totalCompetencesCount } = match;
+  return {
+    ...match,
+    competenceScore: match.competenceScore ?? breakdown?.competence_match ?? 0,
+    experienceScore: match.experienceScore ?? breakdown?.experience_match ?? 0,
+    educationScore: match.educationScore ?? breakdown?.education_match ?? 0,
+    locationScore: match.locationScore ?? breakdown?.location_match ?? 0,
+    salaryScore: match.salaryScore ?? breakdown?.salary_match ?? 0,
+    matchedCompetences: match.matchedCompetences ?? matchedCompetencesCount ?? 0,
+    totalRequiredCompetences: match.totalRequiredCompetences ?? totalCompetencesCount ?? 0,
+  } as CandidateMatch;
+}
+
 export async function fetchBestCandidates(
   { apiUrl, vacancyId, token }: { apiUrl: string; vacancyId: string; token: string },
   signal?: AbortSignal,
@@ -18,5 +42,5 @@ export async function fetchBestCandidates(
   if (!Array.isArray(body)) {
     throw new Error('Unexpected response: expected an array of candidates');
   }
-  return body as CandidateMatch[];
+  return (body as ApiCandidateMatch[]).map(toCandidateMatch);
 }
