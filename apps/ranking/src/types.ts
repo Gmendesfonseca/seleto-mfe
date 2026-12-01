@@ -15,6 +15,8 @@ export interface CandidateMatch {
   /** Candidate name (the API's `candidateName`); absent when the API has none. */
   displayName?: string;
   vacancyTitle?: string;
+  /** Status of the person's application to this vacancy; null when there is none. */
+  applicationStatus: string | null;
 }
 
 export interface RankingPageProps {
@@ -22,4 +24,6 @@ export interface RankingPageProps {
   apiUrl: string;
   token: string;
   useFixtures?: boolean;
+  /** Phoenix socket endpoint for live status updates; no socket is opened without it. */
+  notificationsSocketUrl?: string;
 }

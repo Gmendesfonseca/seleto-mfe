@@ -106,8 +106,21 @@ The API base URL and credentials are read when the container starts and written 
 | `SELETO_API_INTERNAL_URL`                     | API base URL as the container reaches it (defaults to `SELETO_API_URL`)        |
 | `SELETO_VACANCY_ID`                           | Vacancy the sidebar link opens (defaults to the first one found at sign-in)    |
 | `SELETO_USE_FIXTURES`                         | `true` or `false`, overrides the default above                                 |
+| `SELETO_NOTIFICATIONS_SOCKET_URL`             | Phoenix socket for live status updates, e.g. `ws://localhost:15400/socket`     |
 
 The API must allow the page's origin through CORS.
+
+### Live application status
+
+The ranking shows each candidate's application status and, when a notifications socket is
+configured, updates it in place. The host passes `notificationsSocketUrl` (runtime config key,
+set from `SELETO_NOTIFICATIONS_SOCKET_URL` in the container or `VITE_NOTIFICATIONS_SOCKET_URL` in
+dev) to the remote, which uses the [`phoenix`](https://www.npmjs.com/package/phoenix) client to
+connect with the bearer token as the `token` parameter, join `company:<companyId>` (the
+`companyId` claim of the token, decoded without verification; the server verifies it) and apply
+`application_status_changed` events whose `vacancyId` is the open vacancy and whose `personId`
+is in the list. A `live` / `connecting` / `offline` indicator shows the connection state. Without a
+socket URL, or in fixture mode, no socket is opened.
 
 ### Other scripts
 
@@ -152,6 +165,8 @@ All versions are pinned exactly and were published at least two weeks before 202
 | `@rsbuild/core`                     | 2.3.2   | remote           |
 | `@rsbuild/plugin-react`             | 2.1.1   | remote           |
 | `react`, `react-dom`                | 19.3.1  | both (shared)    |
+| `phoenix`                           | 1.8.16  | remote           |
+| `@types/phoenix`                    | 1.6.7   | remote           |
 | `react-router-dom`                  | 7.18.5  | host             |
 | `typescript`                        | 7.0.2   | all              |
 | `vitest`                            | 5.1.0   | remote tests     |

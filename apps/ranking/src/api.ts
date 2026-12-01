@@ -26,6 +26,7 @@ export function toCandidateMatch(match: ApiCandidateMatch): CandidateMatch {
     ...match,
     displayName: match.displayName ?? candidateName ?? undefined,
     vacancyTitle: vacancyTitle ?? undefined,
+    applicationStatus: match.applicationStatus ?? null,
     competenceScore: match.competenceScore ?? breakdown?.competence_match ?? 0,
     experienceScore: match.experienceScore ?? breakdown?.experience_match ?? 0,
     educationScore: match.educationScore ?? breakdown?.education_match ?? 0,

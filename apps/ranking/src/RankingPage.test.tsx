@@ -21,6 +21,7 @@ function candidate(id: string, matchScore: number | string): CandidateMatch {
     totalRequiredCompetences: 4,
     calculatedAt: '2026-11-20T12:00:00.000Z',
     displayName: id,
+    applicationStatus: null,
   };
 }
 

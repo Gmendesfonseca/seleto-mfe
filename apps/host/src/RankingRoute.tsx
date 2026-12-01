@@ -18,6 +18,7 @@ export function RankingRoute() {
           apiUrl={config.apiUrl}
           token={config.token}
           useFixtures={config.useFixtures}
+          notificationsSocketUrl={config.notificationsSocketUrl || undefined}
         />
       </Suspense>
     </RemoteErrorBoundary>

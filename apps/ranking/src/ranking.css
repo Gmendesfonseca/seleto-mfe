@@ -91,6 +91,29 @@
   font-size: 0.8125rem;
   white-space: nowrap;
 }
+.row__status {
+  padding: 2px 10px;
+  border: 1px solid var(--r-border);
+  border-radius: 999px;
+  color: var(--r-muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+.live {
+  padding: 2px 10px;
+  border: 1px solid var(--r-border);
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  color: var(--r-muted);
+}
+.live--live {
+  border-color: #067647;
+  color: #067647;
+}
+.live--offline {
+  border-color: var(--r-danger);
+  color: var(--r-danger);
+}
 .bar {
   display: grid;
   grid-template-columns: 96px 1fr 52px;
@@ -146,6 +169,9 @@
   }
   .row__head {
     flex-wrap: wrap;
+  }
+  .row__status {
+    margin-left: 44px;
   }
   .row__competences {
     flex-basis: 100%;
