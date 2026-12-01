@@ -1,6 +1,10 @@
 # seleto-mfe
 
+[![CI](https://github.com/Gmendesfonseca/seleto-mfe/actions/workflows/ci.yml/badge.svg)](https://github.com/Gmendesfonseca/seleto-mfe/actions/workflows/ci.yml)
+
 Module Federation across two different bundlers, for the Seleto recruitment platform.
+
+**Where it fits:** the front end of Seleto. [seleto-backend](https://github.com/Gmendesfonseca/seleto-backend) provides the API and the one-command demo, and [seleto-notifications](https://github.com/Gmendesfonseca/seleto-notifications) provides the live status socket.
 
 - `apps/host` is the recruiter shell (header, sidebar, routing). Built with **Vite** and
   `@module-federation/vite`.
@@ -154,7 +158,7 @@ No hand-written declaration is needed.
 
 ## Version matrix
 
-All versions are pinned exactly and were published at least two weeks before 2026-11-28.
+All package versions are pinned exactly (the GitHub Actions in CI use major tags) and were published at least two weeks before 2026-11-28.
 
 | Package                             | Version | Used in          |
 | ----------------------------------- | ------- | ---------------- |
