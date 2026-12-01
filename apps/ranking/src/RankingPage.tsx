@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { clampPercent, DIMENSIONS, sortByScore, toScore } from './score';
 import type { CandidateMatch, RankingPageProps } from './types';
 import { useCandidates } from './useCandidates';
+import { useLiveStatus, type ConnectionState } from './useLiveStatus';
 import './ranking.css';
 
 function ScoreBar({ label, value, large }: { label: string; value: number; large?: boolean }) {
@@ -15,7 +16,27 @@ function ScoreBar({ label, value, large }: { label: string; value: number; large
   );
 }
 
-function CandidateRow({ candidate, position }: { candidate: CandidateMatch; position: number }) {
+function LiveIndicator({ connection }: { connection: ConnectionState }) {
+  return (
+    <output
+      className={`live live--${connection}`}
+      data-testid="live-indicator"
+      aria-label={`Live updates: ${connection}`}
+    >
+      {connection}
+    </output>
+  );
+}
+
+function CandidateRow({
+  candidate,
+  position,
+  status,
+}: {
+  candidate: CandidateMatch;
+  position: number;
+  status: string | null;
+}) {
   const name = candidate.displayName ?? `Candidate ${candidate.personId.slice(0, 8)}`;
   return (
     <li className="row" data-testid="ranking-row">
@@ -26,6 +47,9 @@ function CandidateRow({ candidate, position }: { candidate: CandidateMatch; posi
         <h3 className="row__name">{name}</h3>
         <span className="row__competences">
           {candidate.matchedCompetences}/{candidate.totalRequiredCompetences} competences
+        </span>
+        <span className="row__status" data-testid="application-status">
+          {status ?? 'No application'}
         </span>
       </div>
       <ScoreBar label="Match score" value={toScore(candidate.matchScore)} large />
@@ -45,6 +69,18 @@ export default function RankingPage(props: RankingPageProps) {
   const { state, retry } = useCandidates(props);
   const [direction, setDirection] = useState<'desc' | 'asc'>('desc');
 
+  const personIds = useMemo(
+    () => (state.status === 'success' ? state.candidates.map((c) => c.personId) : []),
+    [state],
+  );
+  const live = useLiveStatus({
+    socketUrl: props.notificationsSocketUrl,
+    token: props.token,
+    vacancyId: props.vacancyId,
+    useFixtures: props.useFixtures,
+    personIds,
+  });
+
   const vacancyTitle = state.status === 'success' ? state.candidates[0]?.vacancyTitle : undefined;
 
   const sorted = useMemo(
@@ -59,6 +95,7 @@ export default function RankingPage(props: RankingPageProps) {
           <h2 id="ranking-title">Candidate ranking</h2>
           <p className="ranking__subtitle">{vacancyTitle ?? `Vacancy ${props.vacancyId}`}</p>
         </div>
+        {live.connection && <LiveIndicator connection={live.connection} />}
         {state.status === 'success' && sorted.length > 1 && (
           <button
             type="button"
@@ -90,7 +127,12 @@ export default function RankingPage(props: RankingPageProps) {
       {state.status === 'success' && sorted.length > 0 && (
         <ol className="ranking__list">
           {sorted.map((candidate, index) => (
-            <CandidateRow key={candidate.id} candidate={candidate} position={index + 1} />
+            <CandidateRow
+              key={candidate.id}
+              candidate={candidate}
+              position={index + 1}
+              status={live.statusFor(candidate.personId) ?? candidate.applicationStatus}
+            />
           ))}
         </ol>
       )}

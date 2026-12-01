@@ -14,6 +14,7 @@ API_URL="${SELETO_API_URL:-}"
 INTERNAL_URL="${SELETO_API_INTERNAL_URL:-$API_URL}"
 TOKEN="${SELETO_API_TOKEN:-}"
 VACANCY="${SELETO_VACANCY_ID:-}"
+SOCKET_URL="${SELETO_NOTIFICATIONS_SOCKET_URL:-}"
 
 if [ -n "${SELETO_LOGIN_EMAIL:-}" ] && [ -z "$TOKEN" ]; then
   body=$(jq -n --arg e "$SELETO_LOGIN_EMAIL" --arg p "${SELETO_LOGIN_PASSWORD:-}" '{email:$e,password:$p}')
@@ -39,6 +40,8 @@ jq -n \
   --arg apiUrl "${API_URL:-http://localhost:3000/api/v1}" \
   --arg token "$TOKEN" \
   --arg vacancy "$VACANCY" \
+  --arg socketUrl "$SOCKET_URL" \
   --argjson fixtures "$FIXTURES" \
   '{apiUrl:$apiUrl, token:$token, useFixtures:$fixtures} + (if $vacancy == "" then {} else {demoVacancyId:$vacancy} end)
+   + (if $socketUrl == "" then {} else {notificationsSocketUrl:$socketUrl} end)
    | "window.__SELETO_CONFIG__ = " + tojson + ";"' -r > "$CONFIG"

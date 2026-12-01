@@ -15,6 +15,7 @@ export interface CandidateMatch {
   /** Candidate name (the API's `candidateName`); absent when the API has none. */
   displayName?: string;
   vacancyTitle?: string;
+  applicationStatus: string | null;
 }
 
 export interface RankingPageProps {
@@ -22,4 +23,5 @@ export interface RankingPageProps {
   apiUrl: string;
   token: string;
   useFixtures?: boolean;
+  notificationsSocketUrl?: string;
 }
