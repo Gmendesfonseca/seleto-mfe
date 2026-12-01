@@ -49,8 +49,6 @@ export function useLiveStatus({
     listed.current = new Set(personIds);
   }, [personIds]);
 
-  // State only counts for the connection that produced it, so a new token or vacancy shows
-  // "connecting" again without resetting state inside the effect.
   const connectionKey = JSON.stringify([socketUrl, token, vacancyId]);
   const [connected, setConnected] = useState<{ key: string; value: ConnectionState } | null>(null);
   const [statuses, setStatuses] = useState<Record<string, string>>({});

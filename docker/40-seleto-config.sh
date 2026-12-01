@@ -6,9 +6,6 @@
 #                            alternative to the token: sign in at start and use the first vacancy found
 #   SELETO_API_INTERNAL_URL  API base URL as this container reaches it (default: SELETO_API_URL)
 #   SELETO_USE_FIXTURES      "true" renders built-in fixtures (default: true when SELETO_API_URL is unset)
-#   SELETO_NOTIFICATIONS_SOCKET_URL
-#                            Phoenix socket URL for live status updates, e.g. ws://localhost:15400/socket
-#                            (default: no live updates)
 #   SELETO_VACANCY_ID        vacancy opened by the sidebar link (default: first vacancy of the login)
 set -eu
 
