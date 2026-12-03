@@ -2,7 +2,8 @@
 
 [![CI](https://github.com/Gmendesfonseca/seleto-mfe/actions/workflows/ci.yml/badge.svg)](https://github.com/Gmendesfonseca/seleto-mfe/actions/workflows/ci.yml)
 
-Module Federation across two different bundlers, for the Seleto recruitment platform.
+Module Federation across two different bundlers, for the Seleto recruitment platform: a Vite host, an
+Rsbuild remote and a Vite remote, with one shared sign-in.
 
 **Where it fits:** the front end of Seleto. [seleto-backend](https://github.com/Gmendesfonseca/seleto-backend) provides the API and the one-command demo, and [seleto-notifications](https://github.com/Gmendesfonseca/seleto-notifications) provides the live status socket.
 
@@ -10,10 +11,16 @@ Module Federation across two different bundlers, for the Seleto recruitment plat
   `@module-federation/vite`.
 - `apps/ranking` is the candidate ranking screen for a vacancy. Built with **Rsbuild** and
   `@module-federation/rsbuild-plugin`, and exposed as `ranking/RankingPage`.
+- `apps/marketplace` is the gig marketplace (post a gig, bid, accept, fund and release an escrow,
+  see ledger balances). Built with **Vite** and `@module-federation/vite`, and exposed as
+  `marketplace/MarketplaceModule`.
+- `packages/auth` is the sign-in all three share: one instance at runtime, an access token held in
+  memory and a refresh token in `sessionStorage`.
 
-The host lazy-loads the remote at `/vacancies/:id/ranking`, with a loading state and an error
-boundary for when the remote is down. React is a shared singleton, so a hook called inside the
-remote runs against the host's React.
+The host lazy-loads the ranking remote at `/vacancies/:id/ranking` and the marketplace at
+`/marketplace/*`, each with a loading state and an error boundary for when the remote is down.
+React, `react-router-dom` and the auth package are shared singletons, so a hook called inside a
+remote runs against the host's React and the remotes read the session the host created.
 
 ![Host with the ranking remote at 1280px](docs/screenshots/ranking-1280.png)
 
@@ -23,9 +30,10 @@ remote runs against the host's React.
 
 Real organizations migrate bundlers one application at a time, and teams do not always agree on
 one. A micro-frontend contract that holds only when everything uses the same build tool is not much
-of a contract. Here the seam between the two toolchains is the remote's `mf-manifest.json` plus the
+of a contract. Here the seam between the toolchains is each remote's `mf-manifest.json` plus the
 shared scope, and CI exercises it end to end. See
-[docs/adr/0001-two-bundlers.md](docs/adr/0001-two-bundlers.md).
+[docs/adr/0001-two-bundlers.md](docs/adr/0001-two-bundlers.md) and, for the Vite remote, the shared
+sign-in and the proxy, [docs/adr/0002-vite-remote-shared-auth.md](docs/adr/0002-vite-remote-shared-auth.md).
 
 ## Architecture
 
@@ -34,29 +42,46 @@ flowchart LR
   Browser([Browser]) --> Host
 
   subgraph Host["apps/host (Vite, :5173 dev / :4173 preview)"]
-    Shell[Layout, router, error boundary]
-    Lazy["lazy(() => import('ranking/RankingPage'))"]
+    Shell[Layout, router, sign-in page, error boundaries]
+    Lazy["lazy(() => import('ranking/RankingPage'))<br/>lazy(() => import('marketplace/MarketplaceModule'))"]
     Shell --> Lazy
   end
 
-  subgraph Remote["apps/ranking (Rsbuild, :3001)"]
-    Manifest[mf-manifest.json]
+  subgraph Ranking["apps/ranking (Rsbuild, :3001)"]
+    RManifest[mf-manifest.json]
     Page["RankingPage (exposed)"]
   end
 
-  Shared{{"Shared scope: react + react-dom (singleton, 19.3.1)"}}
-  API[("Seleto API: GET /vacancies/:id/best-candidates?limit=20")]
+  subgraph Market["apps/marketplace (Vite, :3002)"]
+    MManifest[mf-manifest.json]
+    Module["MarketplaceModule (exposed, routed)"]
+  end
 
-  Lazy -- "1. fetch manifest" --> Manifest
-  Manifest -- "2. entry + types" --> Page
-  Lazy -. "provides React" .-> Shared
-  Page -. "consumes React" .-> Shared
-  Host -- "props: vacancyId, apiUrl, token, useFixtures" --> Page
+  Shared{{"Shared scope: react, react-dom, react-router-dom, @seleto/auth (singletons)"}}
+  Auth[("packages/auth: session, refresh, role")]
+  API[("Seleto API: auth, vacancies, best-candidates")]
+  Proxy{{"nginx / vite proxy, same origin"}}
+  Market2[("Marketplace API: /marketplace-api/*")]
+  Ledger[("Ledger: GET /ledger-api/balances/:account")]
+
+  Lazy -- "fetch manifest" --> RManifest
+  Lazy -- "fetch manifest" --> MManifest
+  RManifest --> Page
+  MManifest --> Module
+  Host -. "configures once" .-> Auth
+  Page -. "reads" .-> Auth
+  Module -. "reads" .-> Auth
+  Auth -.- Shared
   Page -- "Bearer token" --> API
+  Auth -- "signin, refresh, logout" --> API
+  Module -- "Bearer token" --> Proxy
+  Proxy --> Market2
+  Proxy --> Ledger
 ```
 
-The remote owns the data fetching. The host owns auth and configuration and hands `apiUrl`,
-`token` and `useFixtures` down as props.
+Each remote owns its data fetching. The host configures the auth package once and hands the remotes
+only their endpoints and `useFixtures`; the remotes get the token from the shared auth instance, not
+from props.
 
 ## Run it
 
@@ -74,45 +99,71 @@ Copy `apps/host/.env.example` to `apps/host/.env.local` or set the variable inli
 VITE_USE_FIXTURES=true pnpm dev
 ```
 
-Open http://localhost:5173/vacancies/demo/ranking. The remote renders five fixture candidates
-(Ana 73.32, Diego 60.59, Bruno 58.77, Carla 52.41, Elisa 42.41) without any network call.
+Open http://localhost:5173 and sign in with `company@seleto.test` or `candidate@seleto.test`
+(password `fixture-password`). The company sees the ranking at `/vacancies/demo/ranking` (five
+fixture candidates: Ana 73.32, Diego 60.59, Bruno 58.77, Carla 52.41, Elisa 42.41) and the
+marketplace at `/marketplace`; the candidate sees the open gigs. Nothing leaves the browser: sign-in,
+the marketplace and the ledger are in-memory stand-ins that keep the same roles and ownership rules
+as the real services. Their data lasts until the page is reloaded.
 
 ### Against a local seleto-backend
 
 ```sh
 VITE_USE_FIXTURES=false \
 VITE_API_URL=http://localhost:5000/api/v1 \
-VITE_API_TOKEN=<a valid JWT> \
+MARKETPLACE_UPSTREAM=http://localhost:3000 \
+LEDGER_UPSTREAM=http://localhost:8080 \
 pnpm dev
 ```
 
-The remote calls `GET {VITE_API_URL}/vacancies/:id/best-candidates?limit=20` with
-`Authorization: Bearer <token>`. Use a real vacancy id in the URL.
+Sign in with a real account: the host posts to `{VITE_API_URL}/auth/signin`, keeps the access token
+in memory and the refresh token in `sessionStorage`, and the remotes call the API with it. The dev
+server proxies `/marketplace-api/*` and `GET /ledger-api/balances/*` to the two upstream variables
+above (defaults `http://localhost:3000` and `http://localhost:8080`), the same paths the image
+exposes. The ranking remote calls `GET {VITE_API_URL}/vacancies/:id/best-candidates?limit=20`.
 
 ### Docker image
 
-One image serves the host at `/` and the remote at `/remote/` from the same origin (nginx on port
-80), so nothing in the build depends on a host name or port.
+One image serves the host at `/`, the ranking remote at `/remote/` and the marketplace remote at
+`/marketplace-remote/` from the same origin (nginx on port 80), so nothing in the build depends on a
+host name or port. It also proxies the marketplace and the ledger (see below).
 
 ```sh
 docker build -t seleto-mfe .
-docker run --rm -p 8080:80 seleto-mfe          # fixture mode, open http://localhost:8080/vacancies/demo/ranking
+docker run --rm -p 8080:80 seleto-mfe          # fixture mode, open http://localhost:8080
 ```
 
-The API base URL and credentials are read when the container starts and written to `/config.js`
-(the build-time `VITE_*` values stay as the fallback for dev and previews):
+The API base URL and the upstreams are read when the container starts: the first four are written to
+`/config.js`, the last two into nginx's proxy rules (the build-time `VITE_*` values stay as the
+fallback for dev and previews).
 
-| Variable                                      | Meaning                                                                        |
-| --------------------------------------------- | ------------------------------------------------------------------------------ |
-| `SELETO_API_URL`                              | API base URL as the browser reaches it. Fixtures are used while it is unset    |
-| `SELETO_API_TOKEN`                            | Bearer token passed to the ranking remote                                      |
-| `SELETO_LOGIN_EMAIL`, `SELETO_LOGIN_PASSWORD` | Instead of a token: sign in at start and link the sidebar to the first vacancy |
-| `SELETO_API_INTERNAL_URL`                     | API base URL as the container reaches it (defaults to `SELETO_API_URL`)        |
-| `SELETO_VACANCY_ID`                           | Vacancy the sidebar link opens (defaults to the first one found at sign-in)    |
-| `SELETO_USE_FIXTURES`                         | `true` or `false`, overrides the default above                                 |
-| `SELETO_NOTIFICATIONS_SOCKET_URL`             | Phoenix socket for live status updates, e.g. `ws://localhost:15400/socket`     |
+| Variable                          | Meaning                                                                                |
+| --------------------------------- | -------------------------------------------------------------------------------------- |
+| `SELETO_API_URL`                  | API base URL as the browser reaches it. Fixtures are used while it is unset            |
+| `SELETO_USE_FIXTURES`             | `true` or `false`, overrides the default above                                         |
+| `SELETO_VACANCY_ID`               | Vacancy the sidebar link opens (defaults to the first one the API lists after sign-in) |
+| `SELETO_NOTIFICATIONS_SOCKET_URL` | Phoenix socket for live status updates, e.g. `ws://localhost:15400/socket`             |
+| `SELETO_MARKETPLACE_URL`          | Marketplace base URL as the container reaches it, e.g. `http://marketplace:3000`       |
+| `SELETO_LEDGER_URL`               | Ledger base URL as the container reaches it, e.g. `http://ledger:8080`                 |
 
-The API must allow the page's origin through CORS.
+`SELETO_API_TOKEN`, `SELETO_LOGIN_EMAIL`, `SELETO_LOGIN_PASSWORD` and `SELETO_API_INTERNAL_URL` are
+gone: users sign in on the host's page instead of the container signing in at start.
+
+### Same-origin proxy
+
+The browser talks to the marketplace and the ledger through the image, so neither needs CORS.
+
+| Browser path                                               | Forwarded to                             |
+| ---------------------------------------------------------- | ---------------------------------------- |
+| `/marketplace-api/gigs` and the gig, bid and escrow routes | `$SELETO_MARKETPLACE_URL/gigs...`        |
+| `GET /ledger-api/balances/{account}`                       | `$SELETO_LEDGER_URL/balances/{account}`  |
+| anything else under `/marketplace-api/` or `/ledger-api/`  | `404` (`405` for a non-GET on a balance) |
+
+The marketplace's webhook and health routes are not forwarded. Without the two variables every path
+under those prefixes answers `404`. `scripts/check-proxy.sh <image>` checks the lists against a stub.
+
+The identity API (`SELETO_API_URL`) is called from the browser and must allow the page's origin
+through CORS.
 
 ### Live application status
 
@@ -120,7 +171,7 @@ The ranking shows each candidate's application status and, when a notifications 
 configured, updates it in place. The host passes `notificationsSocketUrl` (runtime config key,
 set from `SELETO_NOTIFICATIONS_SOCKET_URL` in the container or `VITE_NOTIFICATIONS_SOCKET_URL` in
 dev) to the remote, which uses the [`phoenix`](https://www.npmjs.com/package/phoenix) client to
-connect with the bearer token as the `token` parameter, join `company:<companyId>` (the
+connect with the access token from the shared auth as the `token` parameter, join `company:<companyId>` (the
 `companyId` claim of the token, decoded without verification; the server verifies it) and apply
 `application_status_changed` events whose `vacancyId` is the open vacancy and whose `personId`
 is in the list. A `live` / `connecting` / `offline` indicator shows the connection state. Without a
@@ -128,14 +179,15 @@ socket URL, or in fixture mode, no socket is opened.
 
 ### Other scripts
 
-| Script                            | What it does                                                        |
-| --------------------------------- | ------------------------------------------------------------------- |
-| `pnpm dev`                        | Both apps in dev mode (host 5173, remote 3001)                      |
-| `pnpm build` / `pnpm preview`     | Production builds, and serve both (host 4173, remote 3001)          |
-| `pnpm lint` / `pnpm format:check` | oxlint / oxfmt                                                      |
-| `pnpm typecheck`                  | Builds the remote, serves it while the host consumes its types, tsc |
-| `pnpm test`                       | Vitest + React Testing Library on `RankingPage`                     |
-| `pnpm test:e2e`                   | Builds both apps (fixtures on), serves previews, runs Playwright    |
+| Script                               | What it does                                                             |
+| ------------------------------------ | ------------------------------------------------------------------------ |
+| `pnpm dev`                           | The three apps in dev mode (host 5173, ranking 3001, marketplace 3002)   |
+| `pnpm build` / `pnpm preview`        | Production builds, and serve them (host 4173, remotes 3001 and 3002)     |
+| `pnpm --filter <app> dev:standalone` | A remote on its own, with fixture data (`ranking` or `marketplace`)      |
+| `pnpm lint` / `pnpm format:check`    | oxlint / oxfmt                                                           |
+| `pnpm typecheck`                     | Builds the remotes, serves them while the host consumes their types, tsc |
+| `pnpm test`                          | Vitest: auth package, marketplace screens and forms, ranking             |
+| `pnpm test:e2e`                      | Builds the apps (fixtures on), serves previews, runs Playwright          |
 
 `pnpm test:e2e` needs a Chromium for the pinned Playwright version. If none is cached, run
 `pnpm exec playwright install chromium`.
@@ -148,41 +200,50 @@ socket URL, or in fixture mode, no socket is opened.
   hook, which every `react-dom` evaluation calls into), a hook inside the remote works through the
   host's renderer, and the remote downloads no fallback copy of `react-dom`.
 - With the remote blocked, the host shows its error boundary and the shell keeps working.
+- Sign-in: a wrong password is announced and focused, the access token never reaches storage (only
+  the refresh token does), a reload restores the session, a sign-out clears it, and the navigation
+  follows the role in the token.
+- One auth instance: after the host, the ranking remote and the marketplace remote have rendered,
+  the auth module has been evaluated exactly once (`window.__SELETO_AUTH_EVALUATIONS__ === 1`).
+- Marketplace flow in fixture mode: a company posts a gig, a candidate bids, the company accepts,
+  funds (waiting for the payment provider and the ledger) and releases, and the ledger balances
+  change. Another company's gig is reported as not accessible, both roles fit at 375px and 1440px
+  without horizontal scroll, and the post-a-gig form works with the keyboard alone.
 
 ## Types
 
-The remote's types come from Module Federation's DTS feature: the Rsbuild plugin emits
+The remotes' types come from Module Federation's DTS feature: the Rsbuild and Vite plugins emit
 `@mf-types.zip` next to `mf-manifest.json`, and the host (`dts.consumeTypes.typesOnBuild`) downloads
-it into `apps/host/@mf-types` (git-ignored) and resolves `ranking/RankingPage` through `paths`.
-No hand-written declaration is needed.
+them into `apps/host/@mf-types` (git-ignored) and resolves `ranking/RankingPage` and
+`marketplace/MarketplaceModule` through `paths`. No hand-written declaration is needed.
 
 ## Version matrix
 
-All package versions are pinned exactly (the GitHub Actions in CI use major tags) and were published at least two weeks before 2026-11-28.
+All package versions are pinned exactly (the GitHub Actions in CI use major tags) and were published at least two weeks before 2026-12-03. `@module-federation/vite` 1.24.1 (2026-11-15) is the newest release that old; 1.25.x was published later.
 
-| Package                             | Version | Used in          |
-| ----------------------------------- | ------- | ---------------- |
-| `@module-federation/vite`           | 1.24.0  | host             |
-| `@module-federation/rsbuild-plugin` | 2.9.3   | remote           |
-| `vite`                              | 8.3.8   | host, tests      |
-| `@vitejs/plugin-react`              | 6.3.0   | host             |
-| `@rsbuild/core`                     | 2.3.2   | remote           |
-| `@rsbuild/plugin-react`             | 2.1.1   | remote           |
-| `react`, `react-dom`                | 19.3.1  | both (shared)    |
-| `phoenix`                           | 1.8.16  | remote           |
-| `@types/phoenix`                    | 1.6.7   | remote           |
-| `react-router-dom`                  | 7.18.5  | host             |
-| `typescript`                        | 7.0.2   | all              |
-| `vitest`                            | 5.1.0   | remote tests     |
-| `@testing-library/react`            | 16.3.3  | remote tests     |
-| `@testing-library/jest-dom`         | 7.0.1   | remote tests     |
-| `@testing-library/user-event`       | 14.6.10 | remote tests     |
-| `jsdom`                             | 31.0.1  | remote tests     |
-| `@playwright/test`                  | 1.65.1  | e2e              |
-| `oxlint`                            | 1.93.0  | lint             |
-| `oxfmt`                             | 0.78.0  | format           |
-| Node                                | 24      | `.nvmrc`         |
-| pnpm                                | 12.23.0 | `packageManager` |
+| Package                             | Version | Used in                    |
+| ----------------------------------- | ------- | -------------------------- |
+| `@module-federation/vite`           | 1.24.1  | host, marketplace          |
+| `@module-federation/rsbuild-plugin` | 2.9.3   | remote                     |
+| `vite`                              | 8.3.8   | host, marketplace, tests   |
+| `@vitejs/plugin-react`              | 6.3.0   | host, marketplace          |
+| `@rsbuild/core`                     | 2.3.2   | remote                     |
+| `@rsbuild/plugin-react`             | 2.1.1   | remote                     |
+| `react`, `react-dom`                | 19.3.1  | all (shared)               |
+| `phoenix`                           | 1.8.16  | remote                     |
+| `@types/phoenix`                    | 1.6.7   | remote                     |
+| `react-router-dom`                  | 7.18.5  | host, marketplace (shared) |
+| `typescript`                        | 7.0.2   | all                        |
+| `vitest`                            | 5.1.0   | tests                      |
+| `@testing-library/react`            | 16.3.3  | tests                      |
+| `@testing-library/jest-dom`         | 7.0.1   | tests                      |
+| `@testing-library/user-event`       | 14.6.10 | tests                      |
+| `jsdom`                             | 31.0.1  | tests                      |
+| `@playwright/test`                  | 1.65.1  | e2e                        |
+| `oxlint`                            | 1.93.0  | lint                       |
+| `oxfmt`                             | 0.78.0  | format                     |
+| Node                                | 24      | `.nvmrc`                   |
+| pnpm                                | 12.23.0 | `packageManager`           |
 
 ## Known limitations
 
@@ -192,16 +253,24 @@ All package versions are pinned exactly (the GitHub Actions in CI use major tags
   parameter, which this client does not send because the brief asks for `limit` only.
 - The API returns `personId`, not a name. Real data is shown as `Candidate <id prefix>`; the
   fixtures carry an extra `displayName`.
-- `VITE_API_TOKEN` is baked into the host bundle at build time. That is fine for a local demo and
-  wrong for production, where the host would obtain the token from its auth flow.
-- The remote URL is a build-time value of the host (`VITE_RANKING_ENTRY`, default
-  `http://localhost:3001/mf-manifest.json`), and the remote's `assetPrefix` is fixed to
-  `http://localhost:3001`. A real deployment needs both set per environment.
+- The remote URLs are build-time values of the host (`VITE_RANKING_ENTRY`, default
+  `http://localhost:3001/mf-manifest.json`, and `VITE_MARKETPLACE_ENTRY`, default
+  `http://localhost:3002/mf-manifest.json`), and each remote's public URL is fixed at its build
+  (`RANKING_PUBLIC_URL`, `MARKETPLACE_PUBLIC_URL`). A real deployment needs them set per environment;
+  the image sets them to relative paths.
+- The marketplace API has no read endpoint for a company's awarded gigs or a candidate's own bids, so
+  the UI keeps what the current tab awarded or bid on in `sessionStorage`. A new session reaches an
+  awarded gig by its URL only, and a candidate sees the bid status returned when the bid was placed.
+- The ledger proxy is unauthenticated, like the ledger. See
+  [ADR 0002](docs/adr/0002-vite-remote-shared-auth.md#consequences).
+- The remotes take the shared auth (and, for the marketplace, the router) from the host with
+  `import: false`, so they only work inside it. `pnpm --filter <app> dev:standalone` turns that off
+  for a harness with fixture data.
 - Types are fetched while the host builds. If the remote is unreachable then, the build still
   succeeds without types (see [docs/upstream-notes.md](docs/upstream-notes.md)).
 - Only Chromium is covered by the e2e test.
-- Authentication, pagination and vacancy selection are out of scope. The sidebar links to a demo
-  vacancy.
+- Pagination and vacancy selection are out of scope. The sidebar links to one vacancy: the configured
+  one, or the first the API lists.
 
 ## License
 
