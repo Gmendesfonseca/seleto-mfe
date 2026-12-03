@@ -7,7 +7,6 @@ interface VacancyList {
   items?: { id: string }[];
 }
 
-/** The vacancy the sidebar opens: the configured one, else the first the API lists for this user. */
 export function useVacancyId(): string | null {
   const [found, setFound] = useState<string | null>(null);
   const needsLookup = !config.vacancyId && !config.useFixtures;

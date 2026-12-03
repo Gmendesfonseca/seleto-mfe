@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 
-/** After a failed submit, moves focus to the first field marked invalid once it has rendered. */
 export function useFocusInvalid() {
   const formRef = useRef<HTMLFormElement>(null);
   const [requests, setRequests] = useState(0);

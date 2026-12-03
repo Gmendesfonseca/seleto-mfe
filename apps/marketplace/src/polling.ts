@@ -28,7 +28,6 @@ function wait(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
-/** Runs `check` until it returns true, backing off between attempts, for a bounded time. */
 export async function pollUntil(
   check: () => Promise<boolean>,
   options: Partial<PollOptions> = {},

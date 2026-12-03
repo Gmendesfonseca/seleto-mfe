@@ -37,7 +37,6 @@ function issue(email: string) {
   };
 }
 
-/** A stand-in for the identity API's sign-in, refresh and logout endpoints. Other URLs go to the network. */
 export function createFixtureIdentityFetch(): typeof fetch {
   return async (input, init) => {
     const path = new URL(String(input), 'http://fixture.invalid').pathname;
