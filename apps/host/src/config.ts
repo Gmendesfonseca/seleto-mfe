@@ -2,7 +2,7 @@ interface RuntimeConfig {
   apiUrl?: string;
   useFixtures?: boolean;
   notificationsSocketUrl?: string;
-  demoVacancyId?: string;
+  vacancyId?: string;
   marketplaceApiUrl?: string;
   ledgerApiUrl?: string;
 }
@@ -23,7 +23,7 @@ export const config = {
   apiUrl: runtime.apiUrl ?? import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api/v1',
   notificationsSocketUrl:
     runtime.notificationsSocketUrl ?? import.meta.env.VITE_NOTIFICATIONS_SOCKET_URL ?? '',
-  demoVacancyId: runtime.demoVacancyId ?? 'demo',
+  vacancyId: runtime.vacancyId ?? '',
   marketplaceApiUrl: runtime.marketplaceApiUrl ?? '/marketplace-api',
   ledgerApiUrl: runtime.ledgerApiUrl ?? '/ledger-api',
 };

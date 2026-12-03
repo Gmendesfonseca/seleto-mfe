@@ -1,10 +1,10 @@
 import { getAuth, useAuthState, type Role } from '@seleto/auth';
 import { useEffect, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { config } from './config';
 import { MarketplaceRoute } from './MarketplaceRoute';
 import { RankingRoute } from './RankingRoute';
 import { SignIn } from './SignIn';
+import { useVacancyId } from './useVacancyId';
 
 function Home({ role }: { role: Role }) {
   return (
@@ -63,6 +63,7 @@ function Shell() {
     signedOutOnPurpose = false;
   }, []);
   const role = session!.role;
+  const vacancyId = useVacancyId();
   return (
     <div className="shell">
       <a className="skip-link" href="#content">
@@ -86,8 +87,8 @@ function Shell() {
         <NavLink to="/" end>
           Overview
         </NavLink>
-        {role === 'company' && (
-          <NavLink to={`/vacancies/${config.demoVacancyId}/ranking`}>Vacancy ranking</NavLink>
+        {role === 'company' && vacancyId && (
+          <NavLink to={`/vacancies/${vacancyId}/ranking`}>Vacancy ranking</NavLink>
         )}
         <NavLink to="/marketplace">Marketplace</NavLink>
       </nav>
