@@ -34,3 +34,11 @@ jobs:
           name: playwright-traces
           path: test-results
           if-no-files-found: ignore
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t seleto-mfe .
+      - run: scripts/check-proxy.sh seleto-mfe
