@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openAs } from './helpers';
 
 const ROUTE = '/vacancies/demo/ranking';
 
@@ -17,7 +18,7 @@ const countReactDomCopies = `
 `;
 
 test('renders the remote ranking in score order inside the host shell', async ({ page }) => {
-  await page.goto(ROUTE);
+  await openAs(page, 'company', ROUTE);
 
   await expect(page.getByRole('banner')).toContainText('Seleto');
   await expect(page.getByRole('heading', { name: 'Candidate ranking' })).toBeVisible();
@@ -42,7 +43,7 @@ test('host and remote share one React instance', async ({ page }) => {
     }
   });
 
-  await page.goto(ROUTE);
+  await openAs(page, 'company', ROUTE);
   await expect(page.getByTestId('ranking-row')).toHaveCount(5);
 
   // A hook inside the remote (useState behind the sort toggle) works with the host's renderer,
@@ -67,7 +68,7 @@ test('host and remote share one React instance', async ({ page }) => {
 
 test('shows the error boundary when the remote is down', async ({ page }) => {
   await page.route('http://localhost:3001/**', (route) => route.abort());
-  await page.goto(ROUTE);
+  await openAs(page, 'company', ROUTE);
   await expect(page.getByRole('alert')).toContainText('The ranking module is unavailable');
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
 });

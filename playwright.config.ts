@@ -19,6 +19,11 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
     {
+      command: 'pnpm --filter marketplace preview',
+      url: 'http://localhost:3002/mf-manifest.json',
+      reuseExistingServer: !process.env.CI,
+    },
+    {
       command: 'pnpm --filter host preview',
       url: 'http://localhost:4173',
       reuseExistingServer: !process.env.CI,
