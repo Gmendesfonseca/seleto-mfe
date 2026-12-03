@@ -8,22 +8,9 @@ import { useEscrowActions } from './useEscrowActions';
 import { messageOf, useRequest } from './useRequest';
 import type { Bid, Escrow } from './types';
 
-function Ledger({
-  gigId,
-  profileId,
-  version,
-}: {
-  gigId: number;
-  profileId: string | null;
-  version: number;
-}) {
+function Ledger({ gigId, version }: { gigId: number; version: number }) {
   const { gateway } = useMarketplace();
-  const { state, reload } = useRequest(async () => {
-    const accounts = [`escrow:${gigId}`, ...(profileId ? [`candidate_payable:${profileId}`] : [])];
-    return Promise.all(
-      accounts.map(async (account) => ({ account, cents: await gateway.getBalance(account) })),
-    );
-  }, [gateway, gigId, profileId, version]);
+  const { state, reload } = useRequest(() => gateway.getBalances(gigId), [gateway, gigId, version]);
 
   return (
     <section aria-labelledby="ledger-title" className="mkt-card">
@@ -34,12 +21,12 @@ function Ledger({
         </button>
       </div>
       <Resolved state={state} subject="ledger" loading="Loading balances..." onRetry={reload}>
-        {(rows) => (
+        {({ escrow, candidatePayable }) => (
           <dl className="mkt-balances">
-            {rows.map(({ account, cents }) => (
+            {[escrow, candidatePayable].map(({ account, balanceCents }) => (
               <div key={account}>
                 <dt>{account}</dt>
-                <dd>{cents === null ? 'No entries yet' : <Money cents={cents} />}</dd>
+                <dd>{balanceCents === null ? 'No entries yet' : <Money cents={balanceCents} />}</dd>
               </div>
             ))}
           </dl>
@@ -52,18 +39,15 @@ function Ledger({
 function EscrowPanel({
   gigId,
   escrow,
-  profileId,
   onSettled,
 }: {
   gigId: number;
   escrow: Escrow;
-  profileId: string | null;
   onSettled: () => void;
 }) {
   const { operation, fund, release, retry } = useEscrowActions({
     gigId,
     amountCents: escrow.amountCents,
-    profileId,
     onSettled,
   });
   const working = operation.kind === 'working';
@@ -212,17 +196,8 @@ export function CompanyGigDetail({ session }: { session: Session }) {
                 <h3 id="bids-title">Bids</h3>
                 <BidList bids={bids} canAccept={!accepted} onAccepted={refresh} />
               </section>
-              {escrow && (
-                <EscrowPanel
-                  gigId={gigId}
-                  escrow={escrow}
-                  profileId={accepted?.profileId ?? null}
-                  onSettled={refresh}
-                />
-              )}
-              {escrow && (
-                <Ledger gigId={gigId} profileId={accepted?.profileId ?? null} version={version} />
-              )}
+              {escrow && <EscrowPanel gigId={gigId} escrow={escrow} onSettled={refresh} />}
+              {escrow && <Ledger gigId={gigId} version={version} />}
             </>
           );
         }}

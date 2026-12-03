@@ -10,7 +10,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { MarketplaceApp } from './MarketplaceApp';
 import type { MarketplaceGateway } from './gateway';
 import type { PollOptions } from './polling';
-import type { Bid, Escrow, Gig, MyBid } from './types';
+import type { Balances, Bid, Escrow, Gig, MyBid } from './types';
 
 export async function signInAs(role: 'company' | 'candidate') {
   const data = new Map<string, string>();
@@ -56,7 +56,7 @@ export function fakeGateway(overrides: Partial<MarketplaceGateway> = {}): Market
     releaseEscrow: async () => {
       throw new Error('releaseEscrow not stubbed');
     },
-    getBalance: async () => null,
+    getBalances: async (gigId) => balances(gigId),
     ...overrides,
   };
 }
@@ -86,6 +86,15 @@ export const myBid = (overrides: Partial<MyBid> = {}): MyBid => ({
   ...bid(),
   gig: { id: 7, title: 'Landing page', status: 'open' },
   ...overrides,
+});
+
+export const balances = (
+  gigId = 7,
+  escrowCents: number | null = null,
+  payableCents: number | null = null,
+): Balances => ({
+  escrow: { account: `escrow:${gigId}`, balanceCents: escrowCents },
+  candidatePayable: { account: 'candidate_payable:fixture-candidate', balanceCents: payableCents },
 });
 
 export const escrow = (overrides: Partial<Escrow> = {}): Escrow => ({

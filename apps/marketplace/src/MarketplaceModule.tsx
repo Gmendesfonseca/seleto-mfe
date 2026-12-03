@@ -7,13 +7,11 @@ import type { MarketplaceModuleProps } from './types';
 /** Mount under `/marketplace/*`; the routes inside are relative to that. */
 export default function MarketplaceModule({
   marketplaceApiUrl = '/marketplace-api',
-  ledgerApiUrl = '/ledger-api',
   useFixtures = false,
 }: MarketplaceModuleProps) {
   const gateway = useMemo(
-    () =>
-      useFixtures ? sharedFixtureGateway() : createHttpGateway(marketplaceApiUrl, ledgerApiUrl),
-    [useFixtures, marketplaceApiUrl, ledgerApiUrl],
+    () => (useFixtures ? sharedFixtureGateway() : createHttpGateway(marketplaceApiUrl)),
+    [useFixtures, marketplaceApiUrl],
   );
   return <MarketplaceApp gateway={gateway} />;
 }

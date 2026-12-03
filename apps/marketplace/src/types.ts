@@ -29,6 +29,17 @@ export interface Escrow {
   status: 'pending' | 'funded' | 'released';
 }
 
+export interface AccountBalance {
+  account: string;
+  /** null while the ledger has no such account yet. */
+  balanceCents: number | null;
+}
+
+export interface Balances {
+  escrow: AccountBalance;
+  candidatePayable: AccountBalance;
+}
+
 export interface GigInput {
   title: string;
   description: string;
@@ -43,7 +54,5 @@ export interface BidInput {
 export interface MarketplaceModuleProps {
   /** Same-origin prefix that reaches the marketplace API. */
   marketplaceApiUrl?: string;
-  /** Same-origin prefix that reaches the ledger's balance endpoint. */
-  ledgerApiUrl?: string;
   useFixtures?: boolean;
 }

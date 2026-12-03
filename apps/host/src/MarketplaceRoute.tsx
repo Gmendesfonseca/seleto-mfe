@@ -13,7 +13,6 @@ export function MarketplaceRoute() {
       <Suspense fallback={<output className="notice">Loading marketplace module...</output>}>
         <Marketplace
           marketplaceApiUrl={config.marketplaceApiUrl}
-          ledgerApiUrl={config.ledgerApiUrl}
           useFixtures={config.useFixtures}
         />
       </Suspense>

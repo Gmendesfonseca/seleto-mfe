@@ -7,8 +7,17 @@ export type RequestState<T> =
   | { status: 'forbidden' }
   | { status: 'error'; message: string };
 
+const MESSAGES: Record<string, string> = {
+  gig_not_awarded: 'Balances appear once a bid is accepted.',
+  ledger_unavailable: 'The ledger could not be reached, so balances are unavailable. Try again.',
+};
+
 export function messageOf(error: unknown): string {
-  if (error instanceof ApiError) return error.code ?? `The server answered ${error.status}`;
+  if (error instanceof ApiError) {
+    return (
+      (error.code && MESSAGES[error.code]) || (error.code ?? `The server answered ${error.status}`)
+    );
+  }
   return error instanceof Error ? error.message : 'Something went wrong';
 }
 

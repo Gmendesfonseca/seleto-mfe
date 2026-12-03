@@ -1,8 +1,8 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from './gateway';
-import { bid, escrow, fakeGateway, gig, myBid, renderAt, signInAs } from './test-utils';
+import { balances, bid, escrow, fakeGateway, gig, myBid, renderAt, signInAs } from './test-utils';
 
 describe('company screens', () => {
   beforeEach(() => signInAs('company'));
@@ -74,7 +74,7 @@ describe('company screens', () => {
       fakeGateway({
         listBids: async () => [bid({ status: 'accepted' })],
         getEscrow: async () => escrow({ status: funded ? 'funded' : 'pending' }),
-        getBalance: async (account) => (funded && account === 'escrow:7' ? 90000 : null),
+        getBalances: async () => balances(7, funded ? 90000 : null),
         fundEscrow,
       }),
     );
@@ -117,7 +117,7 @@ describe('company screens', () => {
       const gateway = fakeGateway({
         listBids: async () => [bid({ status: 'accepted' })],
         getEscrow: async () => escrow({ status: funded ? 'funded' : 'pending' }),
-        getBalance: async () => null,
+        getBalances: async () => balances(),
         fundEscrow,
       });
       return { fundEscrow, gateway };
@@ -155,7 +155,7 @@ describe('company screens', () => {
       fakeGateway({
         listBids: async () => [bid({ status: 'accepted' })],
         getEscrow: async () => escrow({ status: 'funded' }),
-        getBalance: async () => null,
+        getBalances: async () => balances(),
         releaseEscrow,
       }),
     );
@@ -184,18 +184,70 @@ describe('company screens', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('already released');
   });
 
-  it('shows "No entries yet" for ledger accounts that do not exist', async () => {
-    renderAt(
-      '/marketplace/gigs/7',
-      fakeGateway({
-        listBids: async () => [bid({ status: 'accepted' })],
-        getEscrow: async () => escrow(),
-        getBalance: async () => null,
-      }),
-    );
-    expect(await screen.findAllByText('No entries yet')).toHaveLength(2);
-    expect(screen.getByText('escrow:7')).toBeInTheDocument();
-    expect(screen.getByText('candidate_payable:fixture-candidate')).toBeInTheDocument();
+  describe('ledger balances', () => {
+    const awarded = {
+      listBids: async () => [bid({ status: 'accepted' })],
+      getEscrow: async () => escrow(),
+    };
+
+    it('shows "No entries yet" for accounts the ledger does not have', async () => {
+      renderAt(
+        '/marketplace/gigs/7',
+        fakeGateway({ ...awarded, getBalances: async () => balances() }),
+      );
+      expect(await screen.findAllByText('No entries yet')).toHaveLength(2);
+      expect(screen.getByText('escrow:7')).toBeInTheDocument();
+      expect(screen.getByText('candidate_payable:fixture-candidate')).toBeInTheDocument();
+    });
+
+    it('says the balances are unavailable on a ledger failure and recovers on retry', async () => {
+      const getBalances = vi
+        .fn()
+        .mockRejectedValueOnce(new ApiError(502, 'ledger_unavailable'))
+        .mockResolvedValueOnce(balances(7, 90000));
+      renderAt('/marketplace/gigs/7', fakeGateway({ ...awarded, getBalances }));
+
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent('balances are unavailable');
+      expect(screen.queryByText(/R\$\s?0,00/)).not.toBeInTheDocument();
+      expect(screen.queryByText('No entries yet')).not.toBeInTheDocument();
+
+      await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+      expect(
+        await screen.findByText(/R\$\s?900,00/, { selector: '.mkt-balances dd *' }),
+      ).toBeInTheDocument();
+    });
+
+    it('explains that balances wait for an accepted bid', async () => {
+      const getBalances = vi.fn().mockRejectedValue(new ApiError(409, 'gig_not_awarded'));
+      renderAt('/marketplace/gigs/7', fakeGateway({ ...awarded, getBalances }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('once a bid is accepted');
+    });
+
+    it.each([403, 404])('reuses the forbidden state when the API answers %i', async (status) => {
+      const getBalances = vi.fn().mockRejectedValue(new ApiError(status, 'not_found'));
+      renderAt('/marketplace/gigs/7', fakeGateway({ ...awarded, getBalances }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('You cannot open this ledger');
+    });
+
+    it('reports a ledger failure while waiting for a funding to settle', async () => {
+      let funded = false;
+      const getBalances = vi.fn().mockRejectedValue(new ApiError(502, 'ledger_unavailable'));
+      renderAt(
+        '/marketplace/gigs/7',
+        fakeGateway({
+          listBids: async () => [bid({ status: 'accepted' })],
+          getEscrow: async () => escrow({ status: funded ? 'funded' : 'pending' }),
+          fundEscrow: async () => {
+            funded = true;
+            return escrow({ status: 'funded' });
+          },
+          getBalances,
+        }),
+      );
+      await userEvent.click(await screen.findByRole('button', { name: 'Fund escrow' }));
+      expect(await screen.findByText(/The ledger is unavailable/)).toBeInTheDocument();
+    });
   });
 });
 

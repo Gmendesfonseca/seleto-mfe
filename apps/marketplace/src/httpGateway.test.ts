@@ -1,0 +1,84 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from './gateway';
+import { createHttpGateway } from './httpGateway';
+
+const authFetch = vi.fn();
+vi.mock('@seleto/auth', () => ({ getAuth: () => ({ authFetch }) }));
+
+const reply = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+beforeEach(() => authFetch.mockReset());
+
+describe('http gateway reads', () => {
+  const gateway = createHttpGateway('/marketplace-api/');
+
+  it('asks for the company gigs with mine=true', async () => {
+    authFetch.mockResolvedValue(
+      reply(200, [
+        {
+          id: 4,
+          company_id: 'c1',
+          title: 'T',
+          description: 'D',
+          budget_cents: 500,
+          currency: 'BRL',
+          status: 'awarded',
+        },
+      ]),
+    );
+    const gigs = await gateway.listMyGigs();
+    expect(authFetch.mock.calls[0]![0]).toBe('/marketplace-api/gigs?mine=true');
+    expect(gigs[0]).toMatchObject({ id: 4, companyId: 'c1', status: 'awarded', budgetCents: 500 });
+  });
+
+  it('maps the candidate bids with their gig', async () => {
+    authFetch.mockResolvedValue(
+      reply(200, [
+        {
+          id: 2,
+          gig_id: 4,
+          profile_id: 'p1',
+          amount_cents: 300,
+          message: null,
+          status: 'accepted',
+          gig: { id: 4, title: 'T', status: 'awarded' },
+        },
+      ]),
+    );
+    const bids = await gateway.listMyBids();
+    expect(authFetch.mock.calls[0]![0]).toBe('/marketplace-api/bids/mine');
+    expect(bids[0]).toMatchObject({
+      gigId: 4,
+      profileId: 'p1',
+      amountCents: 300,
+      gig: { id: 4, title: 'T', status: 'awarded' },
+    });
+  });
+
+  it('maps the balances of both accounts, keeping null for a missing ledger account', async () => {
+    authFetch.mockResolvedValue(
+      reply(200, {
+        escrow: { account: 'escrow:4', balance_cents: 900 },
+        candidate_payable: { account: 'candidate_payable:p1', balance_cents: null },
+      }),
+    );
+    expect(await gateway.getBalances(4)).toEqual({
+      escrow: { account: 'escrow:4', balanceCents: 900 },
+      candidatePayable: { account: 'candidate_payable:p1', balanceCents: null },
+    });
+    expect(authFetch.mock.calls[0]![0]).toBe('/marketplace-api/gigs/4/balances');
+  });
+
+  it.each([
+    [409, 'gig_not_awarded'],
+    [502, 'ledger_unavailable'],
+  ])('rejects with the API error code on %i', async (status, error) => {
+    authFetch.mockResolvedValue(reply(status, { error }));
+    await expect(gateway.getBalances(4)).rejects.toMatchObject({
+      constructor: ApiError,
+      status,
+      code: error,
+    });
+  });
+});

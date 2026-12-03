@@ -4,7 +4,6 @@ interface RuntimeConfig {
   notificationsSocketUrl?: string;
   vacancyId?: string;
   marketplaceApiUrl?: string;
-  ledgerApiUrl?: string;
 }
 
 declare global {
@@ -25,5 +24,4 @@ export const config = {
     runtime.notificationsSocketUrl ?? import.meta.env.VITE_NOTIFICATIONS_SOCKET_URL ?? '',
   vacancyId: runtime.vacancyId ?? '',
   marketplaceApiUrl: runtime.marketplaceApiUrl ?? '/marketplace-api',
-  ledgerApiUrl: runtime.ledgerApiUrl ?? '/ledger-api',
 };
