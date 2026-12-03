@@ -50,6 +50,9 @@ body {
   color: var(--muted);
   font-size: 0.875rem;
 }
+.shell__signout {
+  margin-left: auto;
+}
 .shell__sidebar {
   grid-area: sidebar;
   display: flex;
@@ -74,7 +77,8 @@ body {
   font-weight: 600;
 }
 .shell__sidebar a:focus-visible,
-.button:focus-visible {
+.button:focus-visible,
+.signin input:focus-visible {
   outline: 3px solid #f5a524;
   outline-offset: 2px;
 }
@@ -107,6 +111,48 @@ body {
   color: var(--accent);
   font: inherit;
   cursor: pointer;
+}
+.button--primary {
+  background: var(--accent);
+  color: #fff;
+}
+.signin-page {
+  display: grid;
+  place-items: start center;
+  min-height: 100vh;
+  padding: 48px var(--gutter);
+}
+.signin {
+  width: 100%;
+  max-width: 400px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.signin h1 {
+  margin-top: 0;
+}
+.signin__form {
+  display: grid;
+  gap: 8px;
+}
+.signin__form input {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  font: inherit;
+}
+.signin__form input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.signin__form .button {
+  margin-top: 8px;
+}
+.signin__error {
+  margin: 0 0 8px;
+  color: var(--danger);
 }
 @media (max-width: 720px) {
   .shell {

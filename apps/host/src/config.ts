@@ -1,9 +1,10 @@
 interface RuntimeConfig {
   apiUrl?: string;
-  token?: string;
   useFixtures?: boolean;
   notificationsSocketUrl?: string;
-  demoVacancyId?: string;
+  vacancyId?: string;
+  marketplaceApiUrl?: string;
+  ledgerApiUrl?: string;
 }
 
 declare global {
@@ -20,8 +21,9 @@ const runtime = window.__SELETO_CONFIG__ ?? {};
 export const config = {
   useFixtures: runtime.useFixtures ?? import.meta.env.VITE_USE_FIXTURES === 'true',
   apiUrl: runtime.apiUrl ?? import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api/v1',
-  token: runtime.token ?? import.meta.env.VITE_API_TOKEN ?? '',
   notificationsSocketUrl:
     runtime.notificationsSocketUrl ?? import.meta.env.VITE_NOTIFICATIONS_SOCKET_URL ?? '',
-  demoVacancyId: runtime.demoVacancyId ?? 'demo',
+  vacancyId: runtime.vacancyId ?? '',
+  marketplaceApiUrl: runtime.marketplaceApiUrl ?? '/marketplace-api',
+  ledgerApiUrl: runtime.ledgerApiUrl ?? '/ledger-api',
 };

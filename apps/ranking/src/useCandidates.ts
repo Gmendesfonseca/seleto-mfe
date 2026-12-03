@@ -10,17 +10,17 @@ export type CandidatesState =
 
 const FIXTURE_STATE: CandidatesState = { status: 'success', candidates: fixtureCandidates };
 
-export function useCandidates({ vacancyId, apiUrl, token, useFixtures }: RankingPageProps) {
+export function useCandidates({ vacancyId, apiUrl, useFixtures }: RankingPageProps) {
   const [attempt, setAttempt] = useState(0);
   // A result only counts for the request that produced it, so a change of vacancy or a retry
   // shows "loading" again without resetting state inside the effect.
-  const requestKey = JSON.stringify([apiUrl, vacancyId, token, attempt]);
+  const requestKey = JSON.stringify([apiUrl, vacancyId, attempt]);
   const [settled, setSettled] = useState<{ key: string; state: CandidatesState } | null>(null);
 
   useEffect(() => {
     if (useFixtures) return;
     const controller = new AbortController();
-    fetchBestCandidates({ apiUrl, vacancyId, token }, controller.signal)
+    fetchBestCandidates({ apiUrl, vacancyId }, controller.signal)
       .then((candidates) =>
         setSettled({ key: requestKey, state: { status: 'success', candidates } }),
       )
@@ -30,7 +30,7 @@ export function useCandidates({ vacancyId, apiUrl, token, useFixtures }: Ranking
         setSettled({ key: requestKey, state: { status: 'error', message } });
       });
     return () => controller.abort();
-  }, [apiUrl, vacancyId, token, useFixtures, requestKey]);
+  }, [apiUrl, vacancyId, useFixtures, requestKey]);
 
   let state: CandidatesState = { status: 'loading' };
   if (useFixtures) state = FIXTURE_STATE;

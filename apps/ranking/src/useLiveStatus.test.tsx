@@ -2,6 +2,7 @@ import { act, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixtureCandidates } from './fixtures';
 import RankingPage from './RankingPage';
+import { signInWithToken } from './test-auth';
 
 type Handler = (payload: unknown) => void;
 
@@ -71,7 +72,7 @@ function jwt(payload: Record<string, unknown>) {
 
 const token = jwt({ sub: 'user-1', companyId: 'company-7' });
 const socketUrl = 'ws://notifications.test/socket';
-const props = { vacancyId: 'vacancy-demo', apiUrl: 'http://api.test/api/v1', token };
+const props = { vacancyId: 'vacancy-demo', apiUrl: 'http://api.test/api/v1' };
 
 async function statusOf(name: string) {
   const row = (await screen.findAllByTestId('ranking-row')).find((candidate) =>
@@ -80,7 +81,11 @@ async function statusOf(name: string) {
   return within(row!).getByTestId('application-status').textContent;
 }
 
-async function renderLive(overrides: Record<string, unknown> = {}) {
+async function renderLive({
+  token: signedInToken = token,
+  ...overrides
+}: Record<string, unknown> = {}) {
+  await signInWithToken(String(signedInToken));
   const view = render(<RankingPage {...props} notificationsSocketUrl={socketUrl} {...overrides} />);
   if (!overrides.useFixtures) await screen.findAllByTestId('ranking-row');
   return view;

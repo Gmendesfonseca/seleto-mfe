@@ -1,10 +1,13 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { fixtureToken } from '@seleto/auth';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import RankingPage from './RankingPage';
+import { signInWithToken } from './test-auth';
 import type { CandidateMatch } from './types';
 
-const baseProps = { vacancyId: 'v-1', apiUrl: 'http://api.test/api/v1', token: 'secret-token' };
+const baseProps = { vacancyId: 'v-1', apiUrl: 'http://api.test/api/v1' };
+const accessToken = fixtureToken({ sub: 'user-1', companyId: 'company-1', typ: 'access' });
 
 function candidate(id: string, matchScore: number | string): CandidateMatch {
   return {
@@ -42,7 +45,10 @@ function mockFetchOnce(body: unknown, init: { ok?: boolean; status?: number } = 
 }
 
 describe('RankingPage', () => {
-  beforeEach(() => vi.unstubAllGlobals());
+  beforeEach(async () => {
+    vi.unstubAllGlobals();
+    await signInWithToken(accessToken);
+  });
   afterEach(() => vi.unstubAllGlobals());
 
   it('lists the fixture candidates ordered by match score, highest first', () => {
@@ -101,7 +107,7 @@ describe('RankingPage', () => {
     await screen.findByText(/No candidates/);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('http://api.test/api/v1/vacancies/v-1/best-candidates?limit=20');
-    expect(init.headers.Authorization).toBe('Bearer secret-token');
+    expect(new Headers(init.headers).get('Authorization')).toBe(`Bearer ${accessToken}`);
   });
 
   it('reads the dimension scores and counts from the nested API shape', async () => {

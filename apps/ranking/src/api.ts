@@ -1,3 +1,4 @@
+import { getAuth } from '@seleto/auth';
 import type { CandidateMatch } from './types';
 
 export const BEST_CANDIDATES_LIMIT = 20;
@@ -38,12 +39,12 @@ export function toCandidateMatch(match: ApiCandidateMatch): CandidateMatch {
 }
 
 export async function fetchBestCandidates(
-  { apiUrl, vacancyId, token }: { apiUrl: string; vacancyId: string; token: string },
+  { apiUrl, vacancyId }: { apiUrl: string; vacancyId: string },
   signal?: AbortSignal,
 ): Promise<CandidateMatch[]> {
   const url = `${apiUrl.replace(/\/+$/, '')}/vacancies/${encodeURIComponent(vacancyId)}/best-candidates?limit=${BEST_CANDIDATES_LIMIT}`;
-  const response = await fetch(url, {
-    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+  const response = await getAuth().authFetch(url, {
+    headers: { Accept: 'application/json' },
     signal,
   });
   if (!response.ok) {

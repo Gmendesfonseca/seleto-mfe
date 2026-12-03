@@ -34,7 +34,7 @@ Module Federation has two relevant implementations here:
 
 - The seam between bundlers is the manifest plus the shared scope, which is the actual contract a
   production setup depends on. The repository exercises it in CI (see `e2e/ranking.spec.ts`).
-- The remote can be developed on its own (`pnpm --filter ranking dev` serves a standalone harness).
+- The remote can be developed on its own (`pnpm --filter ranking dev:standalone` serves a standalone harness).
 - Two toolchains mean two configs and two sets of build quirks. The cost is accepted because the
   point of the repository is to demonstrate that boundary.
 - Type consumption happens while the host builds, so the remote must be reachable (or its build
