@@ -17,6 +17,10 @@ export interface Bid {
   status: 'pending' | 'accepted' | 'rejected';
 }
 
+export interface MyBid extends Bid {
+  gig: Pick<Gig, 'id' | 'title' | 'status'>;
+}
+
 export interface Escrow {
   id: number;
   gigId: number;

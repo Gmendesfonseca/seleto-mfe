@@ -2,23 +2,22 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from './gateway';
-import { bid, escrow, fakeGateway, gig, renderAt, signInAs } from './test-utils';
-
-beforeEach(() => sessionStorage.clear());
+import { bid, escrow, fakeGateway, gig, myBid, renderAt, signInAs } from './test-utils';
 
 describe('company screens', () => {
   beforeEach(() => signInAs('company'));
 
-  it('lists only this company gigs and shows the empty state when there are none', async () => {
-    const listGigs = vi
+  it('lists every gig the company owns, awarded ones included, after a reload', async () => {
+    const listMyGigs = vi
       .fn()
-      .mockResolvedValueOnce([
-        gig({ title: 'Mine' }),
-        gig({ id: 8, title: 'Theirs', companyId: 'other' }),
+      .mockResolvedValue([
+        gig({ id: 9, title: 'Awarded one', status: 'awarded' }),
+        gig({ title: 'Open one' }),
       ]);
-    renderAt('/marketplace', fakeGateway({ listGigs }));
-    expect(await screen.findByText('Mine')).toBeInTheDocument();
-    expect(screen.queryByText('Theirs')).not.toBeInTheDocument();
+    renderAt('/marketplace', fakeGateway({ listMyGigs }));
+    expect(await screen.findByText('Awarded one')).toBeInTheDocument();
+    expect(screen.getByText('awarded')).toBeInTheDocument();
+    expect(screen.getByText('Open one')).toBeInTheDocument();
   });
 
   it('shows the empty state', async () => {
@@ -27,11 +26,11 @@ describe('company screens', () => {
   });
 
   it('shows the error state with a retry', async () => {
-    const listGigs = vi
+    const listMyGigs = vi
       .fn()
       .mockRejectedValueOnce(new ApiError(500, null))
       .mockResolvedValueOnce([gig()]);
-    renderAt('/marketplace', fakeGateway({ listGigs }));
+    renderAt('/marketplace', fakeGateway({ listMyGigs }));
     await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Landing page')).toBeInTheDocument();
   });
@@ -54,7 +53,7 @@ describe('company screens', () => {
     const acceptBid = vi.fn().mockResolvedValue({ gig: gig({ status: 'awarded' }), bid: bid() });
     renderAt(
       '/marketplace/gigs/7',
-      fakeGateway({ listBids, getEscrow, acceptBid, listGigs: async () => [gig()] }),
+      fakeGateway({ listBids, getEscrow, acceptBid, listMyGigs: async () => [gig()] }),
     );
 
     await userEvent.click(await screen.findByRole('button', { name: /Accept bid/ }));
@@ -213,6 +212,37 @@ describe('candidate screens', () => {
     expect(await screen.findByText(/No gigs are open/)).toBeInTheDocument();
   });
 
+  it('lists the candidate bids, including those on gigs that are no longer open', async () => {
+    renderAt(
+      '/marketplace',
+      fakeGateway({
+        listMyBids: async () => [
+          myBid({ gig: { id: 7, title: 'Landing page', status: 'awarded' }, status: 'accepted' }),
+        ],
+      }),
+    );
+    expect(await screen.findByRole('heading', { name: 'Landing page' })).toBeInTheDocument();
+    expect(screen.getByText('accepted')).toBeInTheDocument();
+    expect(screen.getByText('Gig awarded')).toBeInTheDocument();
+  });
+
+  it('shows the empty state when the candidate has not bid', async () => {
+    renderAt('/marketplace', fakeGateway());
+    expect(await screen.findByText(/You have not placed a bid yet/)).toBeInTheDocument();
+  });
+
+  it('shows the live status of an existing bid on the gig page', async () => {
+    renderAt(
+      '/marketplace/gigs/7',
+      fakeGateway({
+        listGigs: async () => [gig()],
+        listMyBids: async () => [myBid({ status: 'accepted' })],
+      }),
+    );
+    expect(await screen.findByText(/Your bid/)).toHaveTextContent('accepted');
+    expect(screen.queryByRole('button', { name: 'Send bid' })).not.toBeInTheDocument();
+  });
+
   it('places a bid and then shows its status instead of the form', async () => {
     const createBid = vi.fn().mockResolvedValue(bid());
     renderAt('/marketplace/gigs/7', fakeGateway({ listGigs: async () => [gig()], createBid }));
@@ -224,8 +254,8 @@ describe('candidate screens', () => {
     expect(screen.queryByRole('button', { name: 'Send bid' })).not.toBeInTheDocument();
   });
 
-  it('says so when the gig is no longer open', async () => {
-    renderAt('/marketplace/gigs/7', fakeGateway());
-    expect(await screen.findByText(/not open anymore/)).toBeInTheDocument();
+  it('says so when the gig is no longer open and still shows the bid', async () => {
+    renderAt('/marketplace/gigs/7', fakeGateway({ listMyBids: async () => [myBid()] }));
+    expect(await screen.findByText(/not open anymore/)).toHaveTextContent('R$');
   });
 });

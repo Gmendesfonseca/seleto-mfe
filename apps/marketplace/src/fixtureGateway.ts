@@ -1,6 +1,6 @@
 import { getAuth } from '@seleto/auth';
 import { ApiError, type MarketplaceGateway } from './gateway';
-import type { Bid, Escrow, Gig } from './types';
+import type { Bid, Escrow, Gig, MyBid } from './types';
 
 export const FIXTURE_SETTLE_MS = 1200;
 
@@ -66,6 +66,24 @@ export function createFixtureGateway(): MarketplaceGateway {
   return {
     async listGigs() {
       return gigs.filter((g) => g.status === 'open').map((g) => ({ ...g }));
+    },
+    async listMyGigs() {
+      const companyId = requireCompany();
+      return gigs
+        .filter((g) => g.companyId === companyId)
+        .sort((a, b) => b.id - a.id)
+        .map((g) => ({ ...g }));
+    },
+    async listMyBids() {
+      const { companyId, profileId } = claims();
+      if (companyId || !profileId) throw new ApiError(403, 'forbidden');
+      return bids
+        .filter((b) => b.profileId === profileId)
+        .sort((a, b) => b.id - a.id)
+        .map((b): MyBid => {
+          const { id, title, status } = gigs.find((g) => g.id === b.gigId)!;
+          return { ...b, gig: { id, title, status } };
+        });
     },
     async createGig({ title, description, budgetCents }) {
       const gig: Gig = {

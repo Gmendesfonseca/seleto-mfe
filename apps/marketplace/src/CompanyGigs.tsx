@@ -3,17 +3,12 @@ import type { Session } from '@seleto/auth';
 import { Empty, Money, Resolved, StatusBadge } from './components';
 import { useMarketplace } from './context';
 import { GigForm } from './GigForm';
-import { awardedGigs } from './knownGigs';
 import { useRequest } from './useRequest';
 import type { Gig } from './types';
 
 export function useOwnGigs(companyId: string) {
   const { gateway } = useMarketplace();
-  return useRequest(async () => {
-    const open = (await gateway.listGigs()).filter((gig) => gig.companyId === companyId);
-    const awarded = awardedGigs.list(companyId).filter((gig) => !open.some((o) => o.id === gig.id));
-    return [...open, ...awarded].sort((a, b) => b.id - a.id);
-  }, [gateway, companyId]);
+  return useRequest(() => gateway.listMyGigs(), [gateway, companyId]);
 }
 
 function GigItem({ gig }: { gig: Gig }) {

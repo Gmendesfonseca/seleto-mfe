@@ -1,4 +1,4 @@
-import type { Bid, BidInput, Escrow, Gig, GigInput } from './types';
+import type { Bid, BidInput, Escrow, Gig, GigInput, MyBid } from './types';
 
 export type FieldErrors = Record<string, string[]>;
 
@@ -20,6 +20,8 @@ export class ApiError extends Error {
 
 export interface MarketplaceGateway {
   listGigs(): Promise<Gig[]>;
+  listMyGigs(): Promise<Gig[]>;
+  listMyBids(): Promise<MyBid[]>;
   createGig(input: GigInput): Promise<Gig>;
   listBids(gigId: number): Promise<Bid[]>;
   createBid(gigId: number, input: BidInput): Promise<Bid>;

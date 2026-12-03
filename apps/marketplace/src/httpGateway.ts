@@ -1,6 +1,6 @@
 import { getAuth } from '@seleto/auth';
 import { ApiError, type FieldErrors, type MarketplaceGateway } from './gateway';
-import type { Bid, Escrow, Gig } from './types';
+import type { Bid, Escrow, Gig, MyBid } from './types';
 
 interface WireGig {
   id: number;
@@ -19,6 +19,10 @@ interface WireBid {
   amount_cents: number;
   message: string | null;
   status: Bid['status'];
+}
+
+interface WireMyBid extends WireBid {
+  gig: Pick<WireGig, 'id' | 'title' | 'status'>;
 }
 
 interface WireEscrow {
@@ -47,6 +51,8 @@ const toBid = (b: WireBid): Bid => ({
   message: b.message,
   status: b.status,
 });
+
+const toMyBid = (b: WireMyBid): MyBid => ({ ...toBid(b), gig: b.gig });
 
 const toEscrow = (e: WireEscrow): Escrow => ({
   id: e.id,
@@ -77,6 +83,12 @@ export function createHttpGateway(marketplaceBase: string, ledgerBase: string): 
   return {
     async listGigs() {
       return (await request<WireGig[]>('/gigs')).map(toGig);
+    },
+    async listMyGigs() {
+      return (await request<WireGig[]>('/gigs?mine=true')).map(toGig);
+    },
+    async listMyBids() {
+      return (await request<WireMyBid[]>('/bids/mine')).map(toMyBid);
     },
     async createGig({ title, description, budgetCents }) {
       const body = { title, description, budget_cents: budgetCents };

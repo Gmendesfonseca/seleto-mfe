@@ -4,7 +4,6 @@ import type { Session } from '@seleto/auth';
 import { Empty, ErrorMessage, Forbidden, Money, Resolved, StatusBadge } from './components';
 import { useMarketplace } from './context';
 import { ApiError } from './gateway';
-import { awardedGigs } from './knownGigs';
 import { useEscrowActions } from './useEscrowActions';
 import { messageOf, useRequest } from './useRequest';
 import type { Bid, Escrow } from './types';
@@ -186,9 +185,9 @@ export function CompanyGigDetail({ session }: { session: Session }) {
     const [bids, escrow, gigs] = await Promise.all([
       gateway.listBids(gigId),
       gateway.getEscrow(gigId),
-      gateway.listGigs().catch(() => []),
+      gateway.listMyGigs().catch(() => []),
     ]);
-    const gig = [...gigs, ...awardedGigs.list(companyId)].find((g) => g.id === gigId) ?? null;
+    const gig = gigs.find((g) => g.id === gigId) ?? null;
     return { bids, escrow, gig };
   }, [gateway, gigId, companyId]);
 
@@ -211,14 +210,7 @@ export function CompanyGigDetail({ session }: { session: Session }) {
               {gig && <p>{gig.description}</p>}
               <section aria-labelledby="bids-title" className="mkt-stack">
                 <h3 id="bids-title">Bids</h3>
-                <BidList
-                  bids={bids}
-                  canAccept={!accepted}
-                  onAccepted={() => {
-                    if (gig) awardedGigs.add(companyId, { ...gig, status: 'awarded' });
-                    refresh();
-                  }}
-                />
+                <BidList bids={bids} canAccept={!accepted} onAccepted={refresh} />
               </section>
               {escrow && (
                 <EscrowPanel
