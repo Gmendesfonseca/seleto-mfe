@@ -56,14 +56,35 @@ Rules it implements:
 ### Sharing across Vite and Rsbuild without duplicating the state
 
 `@seleto/auth` and `react-router-dom` are `shared` singletons in all three configs. The remotes set
-`import: false` for both: they carry no copy of their own and must use the host's. Without it, the
-first run failed in two ways, both visible in the e2e suite:
+`import: false` for both: they carry no copy of their own and must use the host's.
 
-- `ranking` bundled its own `@seleto/auth` and read an instance nobody had configured ("Authentication
-  is not configured"). The module counter below read 2.
-- With two Vite sides, a remote registering the same version replaced the host's entry in the shared
-  scope, and the marketplace saw a different router context from the host's `BrowserRouter`
-  (`useRoutes() may be used only in the context of a <Router>`).
+Why a remote can take the host's slot. When a container registers a shared module with the same
+version as an entry already in the share scope, the existing entry is replaced if all of these hold:
+it is not loaded yet, its strategy is not `loaded-first`, both entries have the same `eager` flag,
+and the registering container's name sorts after the existing entry's `from` (a plain string
+comparison). Under the default [`shareStrategy`](https://module-federation.io/configure/shareStrategy)
+(`version-first`) the host initialises its remotes before it loads any shared module, so its own
+entry is still not loaded. `ranking` and `marketplace` sort after `host`, so they win the slot, and a
+remote that still bundles its own copy ends up running it. The rule is in
+[`packages/runtime-core/src/shared/index.ts`](https://github.com/module-federation/core/blob/main/packages/runtime-core/src/shared/index.ts)
+(Module Federation runtime); the [`shared`](https://module-federation.io/configure/shared) page
+documents `import: false` but not this tie-break.
+
+What was observed. Without `import: false`, `ranking` bundled its own `@seleto/auth` and read an
+instance nobody had configured ("Authentication is not configured"); the module counter below read 2.
+A minimal reproduction (a Vite host, a Vite remote and an Rsbuild remote sharing one counter module)
+showed the same split only with both remotes loaded, `version-first` and no `import: false`, and it
+went away when the host was renamed to sort after the remotes. The marketplace also seemed to see a
+router context different from the host's `BrowserRouter`
+(`useRoutes() may be used only in the context of a <Router>`). That was observed during development,
+not reproduced in isolation, and nothing in the repository's history or tests records it, so treat
+the mechanism on the Vite side as unconfirmed.
+
+Why `import: false`. It makes the host the only provider of these two modules, so the result does not
+depend on the containers' names or on load order. The alternative not taken is
+`shareStrategy: 'loaded-first'` on the host: it also gave a single instance in the reproduction, but
+it changes how every shared dependency is resolved and when remotes are fetched, for a problem that
+only two packages have.
 
 The singleton is proved at runtime: every evaluation of the auth module increments
 `window.__SELETO_AUTH_EVALUATIONS__`, and `e2e/auth.spec.ts` asserts it is `1` after the host, the
