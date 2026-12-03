@@ -6,7 +6,6 @@
 #   SELETO_VACANCY_ID                 vacancy opened by the sidebar link (default: first vacancy the API lists)
 #   SELETO_NOTIFICATIONS_SOCKET_URL   Phoenix socket for live status updates
 #   SELETO_MARKETPLACE_URL            marketplace base URL as this container reaches it; proxied at /marketplace-api/
-#   SELETO_LEDGER_URL                 ledger base URL as this container reaches it; GET /ledger-api/balances/{account} only
 set -eu
 
 CONFIG=/usr/share/nginx/html/config.js
@@ -15,7 +14,6 @@ API_URL="${SELETO_API_URL:-}"
 VACANCY="${SELETO_VACANCY_ID:-}"
 SOCKET_URL="${SELETO_NOTIFICATIONS_SOCKET_URL:-}"
 MARKETPLACE_URL="${SELETO_MARKETPLACE_URL:-}"
-LEDGER_URL="${SELETO_LEDGER_URL:-}"
 
 FIXTURES="${SELETO_USE_FIXTURES:-}"
 if [ -z "$FIXTURES" ]; then
@@ -43,24 +41,11 @@ mkdir -p "$(dirname "$PROXY")"
     # Only the browser-facing marketplace routes pass; the webhook and health routes stay internal.
     cat <<RULES
 set \$marketplace_upstream "${MARKETPLACE_URL%/}";
-location ~ ^/marketplace-api/(gigs(/[^/]+/(bids(/[^/]+/accept)?|escrow(/fund|/release)?))?)\$ {
+location ~ ^/marketplace-api/(gigs(/[^/]+/(bids(/[^/]+/accept)?|escrow(/fund|/release)?|balances))?|bids/mine)\$ {
   rewrite ^/marketplace-api/(.*)\$ /\$1 break;
   proxy_pass \$marketplace_upstream;
 }
 RULES
   fi
   echo 'location /marketplace-api/ { return 404; }'
-
-  if [ -n "$LEDGER_URL" ]; then
-    cat <<RULES
-set \$ledger_upstream "${LEDGER_URL%/}";
-location ~ ^/ledger-api/balances/([A-Za-z0-9:_-]+)\$ {
-  if (\$request_method != GET) { return 405; }
-  rewrite ^/ledger-api/(.*)\$ /\$1 break;
-  proxy_pass \$ledger_upstream;
-  proxy_set_header Authorization "";
-}
-RULES
-  fi
-  echo 'location /ledger-api/ { return 404; }'
 } > "$PROXY"

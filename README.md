@@ -66,8 +66,7 @@ flowchart LR
   Auth[("packages/auth: session, refresh, role")]
   API[("Seleto API: auth, vacancies, best-candidates")]
   Proxy{{"nginx / vite proxy, same origin"}}
-  Market2[("Marketplace API: /marketplace-api/*")]
-  Ledger[("Ledger: GET /ledger-api/balances/:account")]
+  Market2[("Marketplace API: /marketplace-api/* (reads ledger balances server-side)")]
 
   Lazy -- "fetch manifest" --> RManifest
   Lazy -- "fetch manifest" --> MManifest
@@ -81,7 +80,6 @@ flowchart LR
   Auth -- "signin, refresh, logout" --> API
   Module -- "Bearer token" --> Proxy
   Proxy --> Market2
-  Proxy --> Ledger
 ```
 
 Each remote owns its data fetching. The host configures the auth package once and hands the remotes
@@ -108,7 +106,7 @@ Open http://localhost:5173 and sign in with `company@seleto.test` or `candidate@
 (password `fixture-password`). The company sees the ranking at `/vacancies/demo/ranking` (five
 fixture candidates: Ana 73.32, Diego 60.59, Bruno 58.77, Carla 52.41, Elisa 42.41) and the
 marketplace at `/marketplace`; the candidate sees the open gigs. Nothing leaves the browser: sign-in,
-the marketplace and the ledger are in-memory stand-ins that keep the same roles and ownership rules
+the marketplace and its ledger balances are in-memory stand-ins that keep the same roles and ownership rules
 as the real services. Their data lasts until the page is reloaded.
 
 ### Against a local seleto-backend
@@ -117,29 +115,27 @@ as the real services. Their data lasts until the page is reloaded.
 VITE_USE_FIXTURES=false \
 VITE_API_URL=http://localhost:5000/api/v1 \
 MARKETPLACE_UPSTREAM=http://localhost:3000 \
-LEDGER_UPSTREAM=http://localhost:8080 \
 pnpm dev
 ```
 
 Sign in with a real account: the host posts to `{VITE_API_URL}/auth/signin`, keeps the access token
 in memory and the refresh token in `sessionStorage`, and the remotes call the API with it. The dev
-server proxies `/marketplace-api/*` and `GET /ledger-api/balances/*` to the two upstream variables
-above (defaults `http://localhost:3000` and `http://localhost:8080`), the same paths the image
-exposes. The ranking remote calls `GET {VITE_API_URL}/vacancies/:id/best-candidates?limit=20`.
+server proxies `/marketplace-api/*` to `MARKETPLACE_UPSTREAM` (default `http://localhost:3000`),
+the same path the image exposes. The ranking remote calls `GET {VITE_API_URL}/vacancies/:id/best-candidates?limit=20`.
 
 ### Docker image
 
 One image serves the host at `/`, the ranking remote at `/remote/` and the marketplace remote at
 `/marketplace-remote/` from the same origin (nginx on port 80), so nothing in the build depends on a
-host name or port. It also proxies the marketplace and the ledger (see below).
+host name or port. It also proxies the marketplace API (see below).
 
 ```sh
 docker build -t seleto-mfe .
 docker run --rm -p 8080:80 seleto-mfe          # fixture mode, open http://localhost:8080
 ```
 
-The API base URL and the upstreams are read when the container starts: the first four are written to
-`/config.js`, the last two into nginx's proxy rules (the build-time `VITE_*` values stay as the
+The API base URL and the upstream are read when the container starts: the first four are written to
+`/config.js`, the last one into nginx's proxy rules (the build-time `VITE_*` values stay as the
 fallback for dev and previews).
 
 | Variable                          | Meaning                                                                                |
@@ -149,23 +145,23 @@ fallback for dev and previews).
 | `SELETO_VACANCY_ID`               | Vacancy the sidebar link opens (defaults to the first one the API lists after sign-in) |
 | `SELETO_NOTIFICATIONS_SOCKET_URL` | Phoenix socket for live status updates, e.g. `ws://localhost:15400/socket`             |
 | `SELETO_MARKETPLACE_URL`          | Marketplace base URL as the container reaches it, e.g. `http://marketplace:3000`       |
-| `SELETO_LEDGER_URL`               | Ledger base URL as the container reaches it, e.g. `http://ledger:8080`                 |
 
 `SELETO_API_TOKEN`, `SELETO_LOGIN_EMAIL`, `SELETO_LOGIN_PASSWORD` and `SELETO_API_INTERNAL_URL` are
 gone: users sign in on the host's page instead of the container signing in at start.
 
 ### Same-origin proxy
 
-The browser talks to the marketplace and the ledger through the image, so neither needs CORS.
+The browser talks to the marketplace through the image, so it needs no CORS. The ledger is not
+exposed: the marketplace reads it server-side and authorizes the balances it returns.
 
-| Browser path                                               | Forwarded to                             |
-| ---------------------------------------------------------- | ---------------------------------------- |
-| `/marketplace-api/gigs` and the gig, bid and escrow routes | `$SELETO_MARKETPLACE_URL/gigs...`        |
-| `GET /ledger-api/balances/{account}`                       | `$SELETO_LEDGER_URL/balances/{account}`  |
-| anything else under `/marketplace-api/` or `/ledger-api/`  | `404` (`405` for a non-GET on a balance) |
+| Browser path                                                                             | Forwarded to                        |
+| ---------------------------------------------------------------------------------------- | ----------------------------------- |
+| `/marketplace-api/gigs` (also `?mine=true`) and the gig, bid, escrow and balances routes | `$SELETO_MARKETPLACE_URL/gigs...`   |
+| `/marketplace-api/bids/mine`                                                             | `$SELETO_MARKETPLACE_URL/bids/mine` |
+| anything else under `/marketplace-api/`, and everything under `/ledger-api/`             | `404`                               |
 
-The marketplace's webhook and health routes are not forwarded. Without the two variables every path
-under those prefixes answers `404`. `scripts/check-proxy.sh <image>` checks the lists against a stub.
+The marketplace's webhook and health routes are not forwarded. Without the variable every path under
+`/marketplace-api/` answers `404`. `scripts/check-proxy.sh <image>` checks the lists against a stub.
 
 The identity API (`SELETO_API_URL`) is called from the browser and must allow the page's origin
 through CORS.
@@ -263,11 +259,6 @@ All package versions are pinned exactly (the GitHub Actions in CI use major tags
   `http://localhost:3002/mf-manifest.json`), and each remote's public URL is fixed at its build
   (`RANKING_PUBLIC_URL`, `MARKETPLACE_PUBLIC_URL`). A real deployment needs them set per environment;
   the image sets them to relative paths.
-- The marketplace API has no read endpoint for a company's awarded gigs or a candidate's own bids, so
-  the UI keeps what the current tab awarded or bid on in `sessionStorage`. A new session reaches an
-  awarded gig by its URL only, and a candidate sees the bid status returned when the bid was placed.
-- The ledger proxy is unauthenticated, like the ledger. See
-  [ADR 0002](docs/adr/0002-vite-remote-shared-auth.md#consequences).
 - The remotes take the shared auth (and, for the marketplace, the router) from the host with
   `import: false`, so they only work inside it. `pnpm --filter <app> dev:standalone` turns that off
   for a harness with fixture data.

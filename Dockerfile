@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Serves the Vite host at /, the Rsbuild remote at /remote/ and the Vite marketplace remote at
-# /marketplace-remote/ from one nginx, same origin, and proxies the marketplace and ledger APIs.
+# /marketplace-remote/ from one nginx, same origin, and proxies the marketplace API.
 
 FROM node:24.11.0-alpine AS build
 RUN npm install -g pnpm@12.23.0
