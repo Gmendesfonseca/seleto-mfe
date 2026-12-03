@@ -1,0 +1,125 @@
+import { getAuth } from '@seleto/auth';
+import { ApiError, type FieldErrors, type MarketplaceGateway } from './gateway';
+import type { Bid, Escrow, Gig } from './types';
+
+interface WireGig {
+  id: number;
+  company_id: string;
+  title: string;
+  description: string;
+  budget_cents: number;
+  currency: string;
+  status: Gig['status'];
+}
+
+interface WireBid {
+  id: number;
+  gig_id: number;
+  profile_id: string;
+  amount_cents: number;
+  message: string | null;
+  status: Bid['status'];
+}
+
+interface WireEscrow {
+  id: number;
+  gig_id: number;
+  amount_cents: number;
+  currency: string;
+  status: Escrow['status'];
+}
+
+const toGig = (g: WireGig): Gig => ({
+  id: g.id,
+  companyId: g.company_id,
+  title: g.title,
+  description: g.description,
+  budgetCents: g.budget_cents,
+  currency: g.currency,
+  status: g.status,
+});
+
+const toBid = (b: WireBid): Bid => ({
+  id: b.id,
+  gigId: b.gig_id,
+  profileId: b.profile_id,
+  amountCents: b.amount_cents,
+  message: b.message,
+  status: b.status,
+});
+
+const toEscrow = (e: WireEscrow): Escrow => ({
+  id: e.id,
+  gigId: e.gig_id,
+  amountCents: e.amount_cents,
+  currency: e.currency,
+  status: e.status,
+});
+
+export function createHttpGateway(marketplaceBase: string, ledgerBase: string): MarketplaceGateway {
+  const market = marketplaceBase.replace(/\/+$/, '');
+  const ledger = ledgerBase.replace(/\/+$/, '');
+
+  async function request<T>(path: string, init: { method?: string; body?: unknown } = {}) {
+    const response = await getAuth().authFetch(`${market}${path}`, {
+      method: init.method ?? 'GET',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    });
+    const body = (await response.json().catch(() => null)) as {
+      error?: string;
+      errors?: FieldErrors;
+    } | null;
+    if (!response.ok) throw new ApiError(response.status, body?.error ?? null, body?.errors);
+    return body as T;
+  }
+
+  return {
+    async listGigs() {
+      return (await request<WireGig[]>('/gigs')).map(toGig);
+    },
+    async createGig({ title, description, budgetCents }) {
+      const body = { title, description, budget_cents: budgetCents };
+      return toGig(await request<WireGig>('/gigs', { method: 'POST', body }));
+    },
+    async listBids(gigId) {
+      return (await request<WireBid[]>(`/gigs/${gigId}/bids`)).map(toBid);
+    },
+    async createBid(gigId, { amountCents, message }) {
+      const body = { amount_cents: amountCents, message };
+      return toBid(await request<WireBid>(`/gigs/${gigId}/bids`, { method: 'POST', body }));
+    },
+    async acceptBid(gigId, bidId) {
+      const result = await request<{ gig: WireGig; bid: WireBid }>(
+        `/gigs/${gigId}/bids/${bidId}/accept`,
+        { method: 'POST' },
+      );
+      return { gig: toGig(result.gig), bid: toBid(result.bid) };
+    },
+    async getEscrow(gigId) {
+      try {
+        return toEscrow(await request<WireEscrow>(`/gigs/${gigId}/escrow`));
+      } catch (error) {
+        if (error instanceof ApiError && error.code === 'gig_not_awarded') return null;
+        throw error;
+      }
+    },
+    async fundEscrow(gigId) {
+      return toEscrow(await request<WireEscrow>(`/gigs/${gigId}/escrow/fund`, { method: 'POST' }));
+    },
+    async releaseEscrow(gigId) {
+      return toEscrow(
+        await request<WireEscrow>(`/gigs/${gigId}/escrow/release`, { method: 'POST' }),
+      );
+    },
+    async getBalance(account) {
+      const response = await fetch(`${ledger}/balances/${encodeURIComponent(account)}`, {
+        headers: { Accept: 'application/json' },
+      });
+      if (response.status === 404) return null;
+      if (!response.ok) throw new ApiError(response.status, null);
+      const { balanceCents } = (await response.json()) as { balanceCents: number };
+      return balanceCents;
+    },
+  };
+}

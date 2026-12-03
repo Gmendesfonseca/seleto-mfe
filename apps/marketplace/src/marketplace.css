@@ -1,0 +1,153 @@
+.mkt {
+  --mkt-border: #d9dee7;
+  --mkt-muted: #5b6577;
+  --mkt-accent: #3a5bd9;
+  --mkt-danger: #b42318;
+  --mkt-surface: #fff;
+  font-family: system-ui, sans-serif;
+  color: #1b2333;
+  min-width: 0;
+}
+.mkt h2 {
+  margin: 0 0 16px;
+  font-size: 1.25rem;
+}
+.mkt h3 {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+}
+.mkt h4 {
+  margin: 0;
+  font-size: 1rem;
+}
+.mkt p {
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+.mkt-stack {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.mkt-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mkt-card,
+.mkt-form {
+  display: block;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--mkt-border);
+  border-radius: 8px;
+  background: var(--mkt-surface);
+}
+.mkt-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mkt-field {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.mkt-field input,
+.mkt-field textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--mkt-muted);
+  border-radius: 8px;
+  font: inherit;
+}
+.mkt-field [aria-invalid='true'] {
+  border-color: var(--mkt-danger);
+}
+.mkt-hint {
+  color: var(--mkt-muted);
+  font-size: 0.875rem;
+}
+.mkt-error {
+  color: var(--mkt-danger);
+  font-size: 0.875rem;
+}
+.mkt-message {
+  display: block;
+  padding: 12px 16px;
+  border: 1px dashed var(--mkt-border);
+  border-radius: 8px;
+  background: var(--mkt-surface);
+  color: var(--mkt-muted);
+}
+.mkt-message--error {
+  border-color: var(--mkt-danger);
+  color: var(--mkt-danger);
+}
+.mkt-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--mkt-accent);
+  border-radius: 8px;
+  background: var(--mkt-surface);
+  color: var(--mkt-accent);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.mkt-button--primary {
+  background: var(--mkt-accent);
+  color: #fff;
+}
+.mkt-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.mkt-button:focus-visible,
+.mkt a:focus-visible,
+.mkt-field :focus-visible {
+  outline: 3px solid #f5a524;
+  outline-offset: 2px;
+}
+.mkt-badge {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #e6ebfb;
+  color: var(--mkt-accent);
+  font-size: 0.8rem;
+}
+.mkt-balances {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.mkt-balances div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.mkt-balances dt {
+  color: var(--mkt-muted);
+  overflow-wrap: anywhere;
+}
+.mkt-balances dd {
+  margin: 0;
+  font-weight: 600;
+}
+.mkt-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
