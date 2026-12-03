@@ -11,12 +11,11 @@ export function RankingRoute() {
   const [RankingPage, setRankingPage] = useState(loadRanking);
 
   return (
-    <RemoteErrorBoundary onRetry={() => setRankingPage(loadRanking)}>
+    <RemoteErrorBoundary name="ranking" onRetry={() => setRankingPage(loadRanking)}>
       <Suspense fallback={<output className="notice">Loading ranking module...</output>}>
         <RankingPage
           vacancyId={id}
           apiUrl={config.apiUrl}
-          token={config.token}
           useFixtures={config.useFixtures}
           notificationsSocketUrl={config.notificationsSocketUrl || undefined}
         />
