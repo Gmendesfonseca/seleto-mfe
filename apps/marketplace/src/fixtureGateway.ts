@@ -1,6 +1,6 @@
 import { getAuth } from '@seleto/auth';
 import { ApiError, type MarketplaceGateway } from './gateway';
-import type { Bid, Escrow, Gig } from './types';
+import type { Bid, Escrow, Gig, MyBid } from './types';
 
 export const FIXTURE_SETTLE_MS = 1200;
 
@@ -66,6 +66,24 @@ export function createFixtureGateway(): MarketplaceGateway {
   return {
     async listGigs() {
       return gigs.filter((g) => g.status === 'open').map((g) => ({ ...g }));
+    },
+    async listMyGigs() {
+      const companyId = requireCompany();
+      return gigs
+        .filter((g) => g.companyId === companyId)
+        .sort((a, b) => b.id - a.id)
+        .map((g) => ({ ...g }));
+    },
+    async listMyBids() {
+      const { companyId, profileId } = claims();
+      if (companyId || !profileId) throw new ApiError(403, 'forbidden');
+      return bids
+        .filter((b) => b.profileId === profileId)
+        .sort((a, b) => b.id - a.id)
+        .map((b): MyBid => {
+          const { id, title, status } = gigs.find((g) => g.id === b.gigId)!;
+          return { ...b, gig: { id, title, status } };
+        });
     },
     async createGig({ title, description, budgetCents }) {
       const gig: Gig = {
@@ -144,18 +162,36 @@ export function createFixtureGateway(): MarketplaceGateway {
       escrow.releasedAt = Date.now();
       return view(escrow);
     },
-    async getBalance(account) {
-      const settled = (at: number | null) => at !== null && Date.now() - at >= FIXTURE_SETTLE_MS;
-      const [kind, id] = account.split(':');
-      if (kind === 'escrow') {
-        const escrow = escrows.find((e) => String(e.gigId) === id);
-        if (!escrow || !settled(escrow.fundedAt)) return null;
-        return escrow.releasedAt !== null && settled(escrow.releasedAt) ? 0 : escrow.amountCents;
-      }
-      const released = escrows.filter(
-        (e) => e.profileId === id && e.releasedAt !== null && settled(e.releasedAt),
+    async getBalances(gigId) {
+      const { companyId, profileId } = claims();
+      const gig = gigs.find((g) => g.id === gigId);
+      const escrow = escrows.find((e) => e.gigId === gigId);
+      const ownsGig = Boolean(gig && companyId && gig.companyId === companyId);
+      const accepted = bids.some(
+        (b) => b.gigId === gigId && b.status === 'accepted' && b.profileId === profileId,
       );
-      return released.length ? released.reduce((sum, e) => sum + e.amountCents, 0) : null;
+      if (!ownsGig && !accepted) throw new ApiError(404, 'not_found');
+      if (!escrow) throw new ApiError(409, 'gig_not_awarded');
+      const settled = (at: number | null) => at !== null && Date.now() - at >= FIXTURE_SETTLE_MS;
+      const released = escrows.filter(
+        (e) => e.profileId === escrow.profileId && e.releasedAt !== null && settled(e.releasedAt),
+      );
+      return {
+        escrow: {
+          account: `escrow:${gigId}`,
+          balanceCents: !settled(escrow.fundedAt)
+            ? null
+            : settled(escrow.releasedAt)
+              ? 0
+              : escrow.amountCents,
+        },
+        candidatePayable: {
+          account: `candidate_payable:${escrow.profileId}`,
+          balanceCents: released.length
+            ? released.reduce((sum, e) => sum + e.amountCents, 0)
+            : null,
+        },
+      };
     },
   };
 }

@@ -93,19 +93,21 @@ company view because it read the session the host created.
 
 ### A same-origin proxy instead of CORS
 
-The marketplace and the ledger are reached through the image's nginx, at `/marketplace-api/` and
-`/ledger-api/`, with upstream URLs read at container start (`SELETO_MARKETPLACE_URL`,
-`SELETO_LEDGER_URL`). The vite dev server and preview proxy the same paths.
+The marketplace is reached through the image's nginx at `/marketplace-api/`, with the upstream URL
+read at container start (`SELETO_MARKETPLACE_URL`). The vite dev server and preview proxy the same
+path.
 
 - The marketplace paths are an allowlist of the routes a browser needs. Its payment webhook and
   health routes are not reachable from outside.
-- The ledger is internal and has no authentication. Only `GET /ledger-api/balances/{account}` passes;
-  other methods get `405` and every other path `404`. The `Authorization` header is not forwarded.
-- Compared with CORS on each service, the browser sees one origin, the services need no
+- The ledger is no longer exposed: `/ledger-api/` answers `404`. The marketplace reads the ledger
+  server-side and returns a gig's balances only to the company that owns it or the candidate whose
+  bid was accepted (`GET /marketplace-api/gigs/{id}/balances`).
+- Compared with CORS on each service, the browser sees one origin, the service needs no
   browser-facing configuration, and the allowlist lives in one reviewable file. The cost is that
-  nginx is now part of the request path of two more services.
+  nginx is now part of the request path.
 
-`scripts/check-proxy.sh` starts the image against a stub upstream and checks both lists; CI runs it.
+`scripts/check-proxy.sh` starts the image against a stub upstream and checks the allowlist and the
+ledger `404`; CI runs it.
 
 ## Consequences
 
@@ -113,14 +115,6 @@ The marketplace and the ledger are reached through the image's nginx, at `/marke
   running in the page can read the refresh token, which is the XSS exposure of any browser-held
   credential. Keeping the access token out of storage limits what a stolen copy is worth, but a
   `httpOnly` cookie set by the identity service would be stronger and is not available here.
-- The ledger proxy is anonymous: anyone who can reach the image can read a balance if they know the
-  account name (`escrow:<gigId>`, `candidate_payable:<profileId>`). Gig ids are sequential. The
-  proxy is as strong as the network around it; a real deployment should put an `auth_request`
-  check in front of it or move the balances behind the marketplace API.
-- The marketplace API has no endpoint that lists a company's awarded gigs or a candidate's own
-  bids. The UI remembers what the current tab awarded or bid on (`sessionStorage`), so after a new
-  session an awarded gig can be reached only by its URL and a candidate sees the status the
-  marketplace returned when the bid was placed.
 - Remotes with `import: false` cannot run without the host. `pnpm --filter ranking dev:standalone`
   and `pnpm --filter marketplace dev:standalone` start their own harness (signed in with the fixture
   company) with the import fallback turned back on.

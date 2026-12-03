@@ -17,12 +17,27 @@ export interface Bid {
   status: 'pending' | 'accepted' | 'rejected';
 }
 
+export interface MyBid extends Bid {
+  gig: Pick<Gig, 'id' | 'title' | 'status'>;
+}
+
 export interface Escrow {
   id: number;
   gigId: number;
   amountCents: number;
   currency: string;
   status: 'pending' | 'funded' | 'released';
+}
+
+export interface AccountBalance {
+  account: string;
+  /** null while the ledger has no such account yet. */
+  balanceCents: number | null;
+}
+
+export interface Balances {
+  escrow: AccountBalance;
+  candidatePayable: AccountBalance;
 }
 
 export interface GigInput {
@@ -39,7 +54,5 @@ export interface BidInput {
 export interface MarketplaceModuleProps {
   /** Same-origin prefix that reaches the marketplace API. */
   marketplaceApiUrl?: string;
-  /** Same-origin prefix that reaches the ledger's balance endpoint. */
-  ledgerApiUrl?: string;
   useFixtures?: boolean;
 }

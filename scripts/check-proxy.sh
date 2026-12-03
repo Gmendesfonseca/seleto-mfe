@@ -1,6 +1,6 @@
 #!/bin/sh
-# Starts the image against a stub upstream and checks which marketplace and ledger paths the
-# same-origin proxy lets through and which it blocks.
+# Starts the image against a stub upstream and checks which marketplace paths the same-origin
+# proxy lets through and which it blocks, and that the ledger is not reachable at all.
 #   scripts/check-proxy.sh [image]      (default: seleto-mfe)
 set -eu
 
@@ -28,10 +28,9 @@ JS
 
 docker network create "$NAME" >/dev/null
 docker run -d --name "$NAME-stub" --network "$NAME" -v "$STUB:/s:ro" node:24.11.0-alpine \
-  sh -c 'node /s/stub.mjs 9000 & node /s/stub.mjs 9001 & wait' >/dev/null
+  node /s/stub.mjs 9000 >/dev/null
 docker run -d --name "$NAME-web" --network "$NAME" -p "127.0.0.1:$PORT:80" \
-  -e SELETO_MARKETPLACE_URL="http://$NAME-stub:9000" \
-  -e SELETO_LEDGER_URL="http://$NAME-stub:9001" "$IMAGE" >/dev/null
+  -e SELETO_MARKETPLACE_URL="http://$NAME-stub:9000" "$IMAGE" >/dev/null
 
 for _ in $(seq 1 30); do
   curl -fs -o /dev/null "http://127.0.0.1:$PORT/config.js" && break
@@ -60,18 +59,19 @@ check POST /marketplace-api/gigs/7/bids/3/accept 200 /gigs/7/bids/3/accept
 check GET /marketplace-api/gigs/7/escrow 200 /gigs/7/escrow
 check POST /marketplace-api/gigs/7/escrow/fund 200 /gigs/7/escrow/fund
 check POST /marketplace-api/gigs/7/escrow/release 200 /gigs/7/escrow/release
-check GET /ledger-api/balances/escrow%3A7 200 /balances/escrow:7
-check GET /ledger-api/balances/candidate_payable:person-1 200 /balances/candidate_payable:person-1
+check GET '/marketplace-api/gigs?mine=true' 200 '/gigs?mine=true'
+check GET /marketplace-api/bids/mine 200 /bids/mine
+check GET /marketplace-api/gigs/7/balances 200 /gigs/7/balances
 
 echo "== blocked"
 check POST /marketplace-api/webhooks/psp 404
 check GET /marketplace-api/health 404
 check GET /marketplace-api/gigs/7 404
-check POST /ledger-api/balances/escrow:7 405
-check DELETE /ledger-api/balances/escrow:7 405
-check GET /ledger-api/entries 404
-check GET /ledger-api/invariants 404
+check GET /marketplace-api/bids 404
+check GET /marketplace-api/bids/7 404
+check GET /marketplace-api/gigs/7/balances/extra 404
+check GET /ledger-api/balances/escrow%3A7 404
+check GET /ledger-api/balances/candidate_payable:person-1 404
 check GET /ledger-api/health 404
-check GET /ledger-api/balances/a/b 404
 
 [ "$FAILED" = 0 ] && echo "proxy check passed" || { echo "proxy check FAILED"; exit 1; }

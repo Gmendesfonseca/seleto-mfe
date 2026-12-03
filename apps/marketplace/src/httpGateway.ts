@@ -1,6 +1,6 @@
 import { getAuth } from '@seleto/auth';
 import { ApiError, type FieldErrors, type MarketplaceGateway } from './gateway';
-import type { Bid, Escrow, Gig } from './types';
+import type { Balances, Bid, Escrow, Gig, MyBid } from './types';
 
 interface WireGig {
   id: number;
@@ -19,6 +19,15 @@ interface WireBid {
   amount_cents: number;
   message: string | null;
   status: Bid['status'];
+}
+
+interface WireMyBid extends WireBid {
+  gig: Pick<WireGig, 'id' | 'title' | 'status'>;
+}
+
+interface WireBalances {
+  escrow: { account: string; balance_cents: number | null };
+  candidate_payable: { account: string; balance_cents: number | null };
 }
 
 interface WireEscrow {
@@ -48,6 +57,16 @@ const toBid = (b: WireBid): Bid => ({
   status: b.status,
 });
 
+const toMyBid = (b: WireMyBid): MyBid => ({ ...toBid(b), gig: b.gig });
+
+const toBalances = (b: WireBalances): Balances => ({
+  escrow: { account: b.escrow.account, balanceCents: b.escrow.balance_cents },
+  candidatePayable: {
+    account: b.candidate_payable.account,
+    balanceCents: b.candidate_payable.balance_cents,
+  },
+});
+
 const toEscrow = (e: WireEscrow): Escrow => ({
   id: e.id,
   gigId: e.gig_id,
@@ -56,9 +75,8 @@ const toEscrow = (e: WireEscrow): Escrow => ({
   status: e.status,
 });
 
-export function createHttpGateway(marketplaceBase: string, ledgerBase: string): MarketplaceGateway {
+export function createHttpGateway(marketplaceBase: string): MarketplaceGateway {
   const market = marketplaceBase.replace(/\/+$/, '');
-  const ledger = ledgerBase.replace(/\/+$/, '');
 
   async function request<T>(path: string, init: { method?: string; body?: unknown } = {}) {
     const response = await getAuth().authFetch(`${market}${path}`, {
@@ -77,6 +95,12 @@ export function createHttpGateway(marketplaceBase: string, ledgerBase: string): 
   return {
     async listGigs() {
       return (await request<WireGig[]>('/gigs')).map(toGig);
+    },
+    async listMyGigs() {
+      return (await request<WireGig[]>('/gigs?mine=true')).map(toGig);
+    },
+    async listMyBids() {
+      return (await request<WireMyBid[]>('/bids/mine')).map(toMyBid);
     },
     async createGig({ title, description, budgetCents }) {
       const body = { title, description, budget_cents: budgetCents };
@@ -112,14 +136,8 @@ export function createHttpGateway(marketplaceBase: string, ledgerBase: string): 
         await request<WireEscrow>(`/gigs/${gigId}/escrow/release`, { method: 'POST' }),
       );
     },
-    async getBalance(account) {
-      const response = await fetch(`${ledger}/balances/${encodeURIComponent(account)}`, {
-        headers: { Accept: 'application/json' },
-      });
-      if (response.status === 404) return null;
-      if (!response.ok) throw new ApiError(response.status, null);
-      const { balanceCents } = (await response.json()) as { balanceCents: number };
-      return balanceCents;
+    async getBalances(gigId) {
+      return toBalances(await request<WireBalances>(`/gigs/${gigId}/balances`));
     },
   };
 }

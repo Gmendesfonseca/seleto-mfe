@@ -16,6 +16,7 @@ const CONFLICTS: Record<string, string> = {
   already_released: 'This escrow was already released.',
   escrow_not_funded: 'The escrow has to be funded before it can be released.',
   gig_not_awarded: 'Accept a bid first: the escrow exists once a bid is accepted.',
+  ledger_unavailable: 'The ledger is unavailable. Try again in a moment.',
   psp_unavailable: 'The payment provider is unavailable. Try again in a moment.',
 };
 
@@ -26,19 +27,16 @@ const CONFLICTS: Record<string, string> = {
 export function useEscrowActions({
   gigId,
   amountCents,
-  profileId,
   onSettled,
 }: {
   gigId: number;
   amountCents: number;
-  profileId: string | null;
   onSettled: () => void;
 }) {
   const { gateway, polling } = useMarketplace();
   const [operation, setOperation] = useState<Operation>(IDLE);
   const abort = useRef<AbortController | null>(null);
   const releaseBaseline = useRef(0);
-  const payable = `candidate_payable:${profileId}`;
 
   useEffect(() => () => abort.current?.abort(), []);
 
@@ -77,12 +75,14 @@ export function useEscrowActions({
   const fundedInLedger = useCallback(async () => {
     const escrow = await gateway.getEscrow(gigId);
     if (escrow?.status !== 'funded') return false;
-    return ((await gateway.getBalance(`escrow:${gigId}`)) ?? 0) >= amountCents;
+    return ((await gateway.getBalances(gigId)).escrow.balanceCents ?? 0) >= amountCents;
   }, [gateway, gigId, amountCents]);
 
   const releasedInLedger = useCallback(
-    async () => ((await gateway.getBalance(payable)) ?? 0) >= releaseBaseline.current + amountCents,
-    [gateway, payable, amountCents],
+    async () =>
+      ((await gateway.getBalances(gigId)).candidatePayable.balanceCents ?? 0) >=
+      releaseBaseline.current + amountCents,
+    [gateway, gigId, amountCents],
   );
 
   return {
@@ -92,7 +92,8 @@ export function useEscrowActions({
       run(
         'release',
         async () => {
-          releaseBaseline.current = (await gateway.getBalance(payable)) ?? 0;
+          releaseBaseline.current =
+            (await gateway.getBalances(gigId)).candidatePayable.balanceCents ?? 0;
           await gateway.releaseEscrow(gigId);
         },
         releasedInLedger,

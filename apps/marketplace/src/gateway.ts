@@ -1,4 +1,4 @@
-import type { Bid, BidInput, Escrow, Gig, GigInput } from './types';
+import type { Balances, Bid, BidInput, Escrow, Gig, GigInput, MyBid } from './types';
 
 export type FieldErrors = Record<string, string[]>;
 
@@ -20,6 +20,8 @@ export class ApiError extends Error {
 
 export interface MarketplaceGateway {
   listGigs(): Promise<Gig[]>;
+  listMyGigs(): Promise<Gig[]>;
+  listMyBids(): Promise<MyBid[]>;
   createGig(input: GigInput): Promise<Gig>;
   listBids(gigId: number): Promise<Bid[]>;
   createBid(gigId: number, input: BidInput): Promise<Bid>;
@@ -28,6 +30,6 @@ export interface MarketplaceGateway {
   getEscrow(gigId: number): Promise<Escrow | null>;
   fundEscrow(gigId: number): Promise<Escrow>;
   releaseEscrow(gigId: number): Promise<Escrow>;
-  /** Resolves to null when the ledger has no such account yet. */
-  getBalance(account: string): Promise<number | null>;
+  /** Rejects with `gig_not_awarded` (409) before a bid is accepted and `ledger_unavailable` (502) when the ledger cannot be reached. */
+  getBalances(gigId: number): Promise<Balances>;
 }
