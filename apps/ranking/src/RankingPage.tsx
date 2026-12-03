@@ -1,3 +1,4 @@
+import { useAuthState } from '@seleto/auth';
 import { useMemo, useState } from 'react';
 import { clampPercent, DIMENSIONS, sortByScore, toScore } from './score';
 import type { CandidateMatch, RankingPageProps } from './types';
@@ -67,6 +68,7 @@ function CandidateRow({
 
 export default function RankingPage(props: RankingPageProps) {
   const { state, retry } = useCandidates(props);
+  const { session } = useAuthState();
   const [direction, setDirection] = useState<'desc' | 'asc'>('desc');
 
   const personIds = useMemo(
@@ -75,7 +77,7 @@ export default function RankingPage(props: RankingPageProps) {
   );
   const live = useLiveStatus({
     socketUrl: props.notificationsSocketUrl,
-    token: props.token,
+    token: session?.accessToken ?? '',
     vacancyId: props.vacancyId,
     useFixtures: props.useFixtures,
     personIds,

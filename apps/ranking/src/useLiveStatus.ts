@@ -1,3 +1,4 @@
+import { decodeClaims } from '@seleto/auth';
 import { Socket } from 'phoenix';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -7,24 +8,6 @@ interface StatusChangedPayload {
   vacancyId?: unknown;
   personId?: unknown;
   status?: unknown;
-}
-
-/** Reads `companyId` from the JWT payload. The signature is not checked here; the server does that. */
-export function companyIdFromToken(token: string): string | null {
-  const payload = token.split('.')[1];
-  if (!payload) return null;
-  try {
-    const base64 = payload.replaceAll('-', '+').replaceAll('_', '/');
-    const json = new TextDecoder().decode(
-      Uint8Array.from(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')), (c) =>
-        c.charCodeAt(0),
-      ),
-    );
-    const { companyId } = JSON.parse(json) as { companyId?: unknown };
-    return typeof companyId === 'string' && companyId !== '' ? companyId : null;
-  } catch {
-    return null;
-  }
 }
 
 interface LiveStatusOptions {
@@ -43,7 +26,7 @@ export function useLiveStatus({
   personIds,
 }: LiveStatusOptions) {
   const enabled = Boolean(socketUrl) && !useFixtures;
-  const companyId = useMemo(() => companyIdFromToken(token), [token]);
+  const companyId = useMemo(() => decodeClaims(token)?.companyId ?? null, [token]);
   const listed = useRef(new Set<string>());
   useEffect(() => {
     listed.current = new Set(personIds);

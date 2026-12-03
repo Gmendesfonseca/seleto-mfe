@@ -21,7 +21,6 @@ export interface CandidateMatch {
 export interface RankingPageProps {
   vacancyId: string;
   apiUrl: string;
-  token: string;
   useFixtures?: boolean;
   notificationsSocketUrl?: string;
 }

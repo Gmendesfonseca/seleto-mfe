@@ -3,6 +3,7 @@ import { pluginReact } from '@rsbuild/plugin-react';
 import { pluginModuleFederation } from '@module-federation/rsbuild-plugin';
 
 const REACT_VERSION = '19.3.1';
+const AUTH_VERSION = '0.1.0';
 const PORT = 3001;
 // Overridden in the container image, where the remote is served next to the host.
 const ORIGIN = process.env.RANKING_PUBLIC_URL ?? `http://localhost:${PORT}`;
@@ -18,6 +19,7 @@ export default defineConfig({
       shared: {
         react: { singleton: true, requiredVersion: REACT_VERSION },
         'react-dom': { singleton: true, requiredVersion: REACT_VERSION },
+        '@seleto/auth': { singleton: true, requiredVersion: AUTH_VERSION },
       },
     }),
   ],

@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@seleto/auth": "workspace:*",
     "phoenix": "1.8.16",
     "react": "19.3.1",
     "react-dom": "19.3.1"
