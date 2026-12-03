@@ -6,6 +6,9 @@ const REACT_VERSION = '19.3.1';
 const ROUTER_VERSION = '7.18.5';
 const AUTH_VERSION = '0.1.0';
 const PORT = 3002;
+// `pnpm dev:standalone` runs the remote's own harness, which has no host to take them from.
+const STANDALONE = process.env.STANDALONE === 'true';
+const fromHost = STANDALONE ? {} : { import: false as const };
 // Overridden in the container image, where the remote is served next to the host.
 const ORIGIN = process.env.MARKETPLACE_PUBLIC_URL ?? `http://localhost:${PORT}/`;
 const HOST_ORIGINS = ['http://localhost:5173', 'http://localhost:4173'];
@@ -27,8 +30,8 @@ export default defineConfig({
       shared: {
         react: { singleton: true, requiredVersion: REACT_VERSION },
         'react-dom': { singleton: true, requiredVersion: REACT_VERSION },
-        'react-router-dom': { singleton: true, requiredVersion: ROUTER_VERSION, import: false },
-        '@seleto/auth': { singleton: true, requiredVersion: AUTH_VERSION, import: false },
+        'react-router-dom': { singleton: true, requiredVersion: ROUTER_VERSION, ...fromHost },
+        '@seleto/auth': { singleton: true, requiredVersion: AUTH_VERSION, ...fromHost },
       },
       dts: { generateTypes: true, consumeTypes: false },
     }),
