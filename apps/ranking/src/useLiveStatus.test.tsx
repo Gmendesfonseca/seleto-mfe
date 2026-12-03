@@ -87,7 +87,11 @@ async function renderLive({
 }: Record<string, unknown> = {}) {
   await signInWithToken(String(signedInToken));
   const view = render(<RankingPage {...props} notificationsSocketUrl={socketUrl} {...overrides} />);
-  if (!overrides.useFixtures) await screen.findAllByTestId('ranking-row');
+  if (!overrides.useFixtures) {
+    await screen.findAllByTestId('ranking-row');
+    // findAllBy resolves on the DOM mutation, before React flushes the passive effect that records the listed people
+    await act(async () => {});
+  }
   return view;
 }
 
