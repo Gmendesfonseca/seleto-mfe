@@ -97,10 +97,18 @@ export function useEscrowActions({
         },
         releasedInLedger,
       ),
-    /** After a timeout only waiting again makes sense for a release; a fund request is safe to repeat. */
+    /** After a timeout a release only waits again; a fund is requested again unless the escrow is already funded. */
     retry: (action: 'fund' | 'release') =>
       action === 'fund'
-        ? run('fund', async () => void (await gateway.fundEscrow(gigId)), fundedInLedger)
+        ? run(
+            'fund',
+            async () => {
+              if ((await gateway.getEscrow(gigId))?.status !== 'funded') {
+                await gateway.fundEscrow(gigId);
+              }
+            },
+            fundedInLedger,
+          )
         : run('release', async () => {}, releasedInLedger),
   };
 }

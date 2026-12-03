@@ -222,7 +222,6 @@ export function CompanyGigDetail({ session }: { session: Session }) {
               </section>
               {escrow && (
                 <EscrowPanel
-                  key={escrow.status}
                   gigId={gigId}
                   escrow={escrow}
                   profileId={accepted?.profileId ?? null}

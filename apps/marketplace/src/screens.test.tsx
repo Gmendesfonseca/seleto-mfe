@@ -108,6 +108,47 @@ describe('company screens', () => {
     expect(await screen.findByRole('button', { name: 'Retry funding' })).toBeInTheDocument();
   });
 
+  describe('when the escrow is funded but the ledger still lags', () => {
+    function lagging() {
+      let funded = false;
+      const fundEscrow = vi.fn(async () => {
+        funded = true;
+        return escrow({ status: 'funded' });
+      });
+      const gateway = fakeGateway({
+        listBids: async () => [bid({ status: 'accepted' })],
+        getEscrow: async () => escrow({ status: funded ? 'funded' : 'pending' }),
+        getBalance: async () => null,
+        fundEscrow,
+      });
+      return { fundEscrow, gateway };
+    }
+
+    it('keeps the timeout alert when the escrow status changes', async () => {
+      const { gateway } = lagging();
+      renderAt('/marketplace/gigs/7', gateway);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Fund escrow' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('taking longer than expected');
+      expect(await screen.findByRole('button', { name: 'Release to candidate' })).toBeVisible();
+      expect(screen.getByRole('alert')).toHaveTextContent('taking longer than expected');
+      expect(screen.getByRole('button', { name: 'Retry funding' })).toBeVisible();
+    });
+
+    it('does not fund again when retrying an escrow that is already funded', async () => {
+      const { fundEscrow, gateway } = lagging();
+      renderAt('/marketplace/gigs/7', gateway);
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Fund escrow' }));
+      await screen.findByRole('button', { name: 'Release to candidate' });
+      await userEvent.click(await screen.findByRole('button', { name: 'Retry funding' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('taking longer than expected');
+      expect(fundEscrow).toHaveBeenCalledOnce();
+    });
+  });
+
   it('times out waiting for the ledger after a release and offers to check again', async () => {
     const releaseEscrow = vi.fn().mockResolvedValue(escrow({ status: 'released' }));
     renderAt(
