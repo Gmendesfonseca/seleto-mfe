@@ -26,6 +26,11 @@ remote runs against the host's React and the remotes read the session the host c
 
 <img src="docs/screenshots/ranking-375.png" alt="Host with the ranking remote at 375px" width="280">
 
+![Company view of a released gig in the marketplace remote at 1280px](docs/screenshots/marketplace-company-1280.png)
+
+The marketplace screenshot is the end of the company flow against the demo stack (an accepted bid, a
+released escrow, the ledger balances).
+
 ## Why two bundlers
 
 Real organizations migrate bundlers one application at a time, and teams do not always agree on
