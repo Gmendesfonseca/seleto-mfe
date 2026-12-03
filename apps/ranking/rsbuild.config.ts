@@ -16,10 +16,11 @@ export default defineConfig({
       exposes: {
         './RankingPage': './src/RankingPage.tsx',
       },
+      // import: false: the auth state must be the host's instance, never a copy bundled here.
       shared: {
         react: { singleton: true, requiredVersion: REACT_VERSION },
         'react-dom': { singleton: true, requiredVersion: REACT_VERSION },
-        '@seleto/auth': { singleton: true, requiredVersion: AUTH_VERSION },
+        '@seleto/auth': { singleton: true, requiredVersion: AUTH_VERSION, import: false },
       },
     }),
   ],

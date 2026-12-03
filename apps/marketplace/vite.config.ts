@@ -21,11 +21,14 @@ export default defineConfig({
       exposes: {
         './MarketplaceModule': './src/MarketplaceModule.tsx',
       },
+      // import: false means this remote has no copy of its own: it must use the host's. When remotes
+      // also provided one, a remote's copy could replace the host's in the shared scope and the app
+      // would end up with two instances of the auth state and of the router context.
       shared: {
         react: { singleton: true, requiredVersion: REACT_VERSION },
         'react-dom': { singleton: true, requiredVersion: REACT_VERSION },
-        'react-router-dom': { singleton: true, requiredVersion: ROUTER_VERSION },
-        '@seleto/auth': { singleton: true, requiredVersion: AUTH_VERSION },
+        'react-router-dom': { singleton: true, requiredVersion: ROUTER_VERSION, import: false },
+        '@seleto/auth': { singleton: true, requiredVersion: AUTH_VERSION, import: false },
       },
       dts: { generateTypes: true, consumeTypes: false },
     }),
