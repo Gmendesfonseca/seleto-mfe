@@ -2,13 +2,12 @@ export interface CandidateMatch {
   id: string;
   personId: string;
   vacancyId: string;
-  /** The API may serialize decimals as strings. */
-  matchScore: number | string;
-  competenceScore: number | string;
-  experienceScore: number | string;
-  educationScore: number | string;
-  locationScore: number | string;
-  salaryScore: number | string;
+  matchScore: number;
+  competenceScore: number;
+  experienceScore: number;
+  educationScore: number;
+  locationScore: number;
+  salaryScore: number;
   matchedCompetences: number;
   totalRequiredCompetences: number;
   calculatedAt: string;

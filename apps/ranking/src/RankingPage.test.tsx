@@ -9,7 +9,11 @@ import type { CandidateMatch } from './types';
 const baseProps = { vacancyId: 'v-1', apiUrl: 'http://api.test/api/v1' };
 const accessToken = fixtureToken({ sub: 'user-1', companyId: 'company-1', typ: 'access' });
 
-function candidate(id: string, matchScore: number | string): CandidateMatch {
+// The payload as the API sends it, where a score may be a numeric string.
+function candidate(
+  id: string,
+  matchScore: number | string,
+): Omit<CandidateMatch, 'matchScore'> & { matchScore: number | string } {
   return {
     id,
     personId: `person-${id}`,

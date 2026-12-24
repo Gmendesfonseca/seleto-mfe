@@ -17,7 +17,7 @@ export function RankingRoute() {
           vacancyId={id}
           apiUrl={config.apiUrl}
           useFixtures={config.useFixtures}
-          notificationsSocketUrl={config.notificationsSocketUrl || undefined}
+          notificationsSocketUrl={config.notificationsSocketUrl}
         />
       </Suspense>
     </RemoteErrorBoundary>

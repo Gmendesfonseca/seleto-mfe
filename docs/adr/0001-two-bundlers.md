@@ -39,6 +39,7 @@ Module Federation has two relevant implementations here:
   point of the repository is to demonstrate that boundary.
 - Type consumption happens while the host builds, so the remote must be reachable (or its build
   output served) at that moment. `pnpm typecheck` handles this with `scripts/typecheck-host.mjs`.
-- The shared versions live in both federation configs and both `package.json` files.
-  A mismatch shows up as a federation version warning at runtime or as two React copies, which the
+- The React version lives in the `catalog` of `pnpm-workspace.yaml`: the packages install from it
+  and the federation configs read the installed version. The other shared versions live in the
+  federation configs and the `package.json` files. A mismatch shows up as a federation version warning at runtime or as two React copies, which the
   e2e test would catch.

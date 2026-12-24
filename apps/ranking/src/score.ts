@@ -14,7 +14,7 @@ export function sortByScore(
   direction: 'desc' | 'asc' = 'desc',
 ): CandidateMatch[] {
   const sign = direction === 'desc' ? -1 : 1;
-  return [...candidates].sort((a, b) => sign * (toScore(a.matchScore) - toScore(b.matchScore)));
+  return [...candidates].sort((a, b) => sign * (a.matchScore - b.matchScore));
 }
 
 export const DIMENSIONS = [

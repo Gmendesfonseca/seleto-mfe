@@ -7,7 +7,7 @@ const base = {
   calculatedAt: '2026-11-20T12:00:00.000Z',
 };
 
-// Deliberately unsorted, with a mix of numbers and numeric strings.
+// Deliberately unsorted.
 export const fixtureCandidates: CandidateMatch[] = [
   {
     ...base,
@@ -15,12 +15,12 @@ export const fixtureCandidates: CandidateMatch[] = [
     personId: 'person-bruno',
     applicationStatus: 'applied',
     displayName: 'Bruno Lima',
-    matchScore: '58.77',
-    competenceScore: '62.5',
+    matchScore: 58.77,
+    competenceScore: 62.5,
     experienceScore: 70,
-    educationScore: '55',
+    educationScore: 55,
     locationScore: 40,
-    salaryScore: '66',
+    salaryScore: 66,
     matchedCompetences: 5,
   },
   {
@@ -43,7 +43,7 @@ export const fixtureCandidates: CandidateMatch[] = [
     personId: 'person-elisa',
     applicationStatus: null,
     displayName: 'Elisa Prado',
-    matchScore: '42.41',
+    matchScore: 42.41,
     competenceScore: 37.5,
     experienceScore: 45,
     educationScore: 60,
@@ -59,7 +59,7 @@ export const fixtureCandidates: CandidateMatch[] = [
     displayName: 'Diego Alves',
     matchScore: 60.59,
     competenceScore: 75,
-    experienceScore: '58',
+    experienceScore: 58,
     educationScore: 50,
     locationScore: 55,
     salaryScore: 44,
@@ -74,7 +74,7 @@ export const fixtureCandidates: CandidateMatch[] = [
     matchScore: 52.41,
     competenceScore: 50,
     experienceScore: 62,
-    educationScore: '70',
+    educationScore: 70,
     locationScore: 48,
     salaryScore: 41,
     matchedCompetences: 4,
