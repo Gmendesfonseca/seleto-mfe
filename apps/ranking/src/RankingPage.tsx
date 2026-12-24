@@ -1,6 +1,6 @@
 import { useAuthState } from '@seleto/auth';
 import { useMemo, useState } from 'react';
-import { clampPercent, DIMENSIONS, sortByScore, toScore } from './score';
+import { clampPercent, DIMENSIONS, sortByScore } from './score';
 import type { CandidateMatch, RankingPageProps } from './types';
 import { useCandidates } from './useCandidates';
 import { useLiveStatus, type ConnectionState } from './useLiveStatus';
@@ -53,12 +53,12 @@ function CandidateRow({
           {status ?? 'No application'}
         </span>
       </div>
-      <ScoreBar label="Match score" value={toScore(candidate.matchScore)} large />
+      <ScoreBar label="Match score" value={candidate.matchScore} large />
       <details className="row__details" open>
         <summary>Score breakdown</summary>
         <div className="row__breakdown">
           {DIMENSIONS.map(({ key, label }) => (
-            <ScoreBar key={key} label={label} value={toScore(candidate[key])} />
+            <ScoreBar key={key} label={label} value={candidate[key]} />
           ))}
         </div>
       </details>
