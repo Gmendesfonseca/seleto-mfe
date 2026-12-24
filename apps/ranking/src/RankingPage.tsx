@@ -6,6 +6,8 @@ import { useCandidates } from './useCandidates';
 import { useLiveStatus, type ConnectionState } from './useLiveStatus';
 import './ranking.css';
 
+const NO_CANDIDATES: CandidateMatch[] = [];
+
 function ScoreBar({ label, value, large }: { label: string; value: number; large?: boolean }) {
   const percent = clampPercent(value);
   return (
@@ -71,10 +73,8 @@ export default function RankingPage(props: RankingPageProps) {
   const { session } = useAuthState();
   const [direction, setDirection] = useState<'desc' | 'asc'>('desc');
 
-  const personIds = useMemo(
-    () => (state.status === 'success' ? state.candidates.map((c) => c.personId) : []),
-    [state],
-  );
+  const candidates = state.status === 'success' ? state.candidates : NO_CANDIDATES;
+  const personIds = useMemo(() => candidates.map((c) => c.personId), [candidates]);
   const live = useLiveStatus({
     socketUrl: props.notificationsSocketUrl,
     token: session?.accessToken ?? '',
@@ -83,12 +83,9 @@ export default function RankingPage(props: RankingPageProps) {
     personIds,
   });
 
-  const vacancyTitle = state.status === 'success' ? state.candidates[0]?.vacancyTitle : undefined;
+  const vacancyTitle = candidates[0]?.vacancyTitle;
 
-  const sorted = useMemo(
-    () => (state.status === 'success' ? sortByScore(state.candidates, direction) : []),
-    [state, direction],
-  );
+  const sorted = useMemo(() => sortByScore(candidates, direction), [candidates, direction]);
 
   return (
     <section className="ranking" aria-labelledby="ranking-title">
@@ -98,7 +95,7 @@ export default function RankingPage(props: RankingPageProps) {
           <p className="ranking__subtitle">{vacancyTitle ?? `Vacancy ${props.vacancyId}`}</p>
         </div>
         {live.connection && <LiveIndicator connection={live.connection} />}
-        {state.status === 'success' && sorted.length > 1 && (
+        {sorted.length > 1 && (
           <button
             type="button"
             className="button"
@@ -126,7 +123,7 @@ export default function RankingPage(props: RankingPageProps) {
         <p className="ranking__message">No candidates have been matched to this vacancy yet.</p>
       )}
 
-      {state.status === 'success' && sorted.length > 0 && (
+      {sorted.length > 0 && (
         <ol className="ranking__list">
           {sorted.map((candidate, index) => (
             <CandidateRow
