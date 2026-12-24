@@ -13,8 +13,8 @@
   },
   "dependencies": {
     "@seleto/auth": "workspace:*",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
+    "react": "catalog:",
+    "react-dom": "catalog:",
     "react-router-dom": "7.18.5"
   },
   "devDependencies": {

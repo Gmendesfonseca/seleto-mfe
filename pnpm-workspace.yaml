@@ -1,3 +1,8 @@
 packages:
   - apps/*
   - packages/*
+# The one place to bump React: the apps install it from here and the federation configs
+# require whatever version got installed.
+catalog:
+  react: 19.3.1
+  react-dom: 19.3.1
