@@ -59,6 +59,9 @@ check POST /marketplace-api/gigs/7/bids/3/accept 200 /gigs/7/bids/3/accept
 check GET /marketplace-api/gigs/7/escrow 200 /gigs/7/escrow
 check POST /marketplace-api/gigs/7/escrow/fund 200 /gigs/7/escrow/fund
 check POST /marketplace-api/gigs/7/escrow/release 200 /gigs/7/escrow/release
+check POST /marketplace-api/gigs/7/escrow/dispute 200 /gigs/7/escrow/dispute
+check POST /marketplace-api/gigs/7/escrow/refund 200 /gigs/7/escrow/refund
+check POST /marketplace-api/gigs/7/escrow/payout 200 /gigs/7/escrow/payout
 check GET '/marketplace-api/gigs?mine=true' 200 '/gigs?mine=true'
 check GET /marketplace-api/bids/mine 200 /bids/mine
 check GET /marketplace-api/gigs/7/balances 200 /gigs/7/balances
@@ -67,6 +70,7 @@ echo "== blocked"
 check POST /marketplace-api/webhooks/psp 404
 check GET /marketplace-api/health 404
 check GET /marketplace-api/gigs/7 404
+check POST /marketplace-api/gigs/7/escrow/other 404
 check GET /marketplace-api/bids 404
 check GET /marketplace-api/bids/7 404
 check GET /marketplace-api/gigs/7/balances/extra 404
