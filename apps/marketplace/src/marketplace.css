@@ -57,6 +57,31 @@
   gap: 4px;
   margin-bottom: 12px;
 }
+/* A heading that only receives focus from code. */
+.mkt h3[tabindex]:focus-visible {
+  outline: 3px solid #f5a524;
+  outline-offset: 2px;
+}
+.mkt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.mkt-dialog {
+  width: min(32rem, calc(100vw - 32px));
+  padding: 16px;
+  border: 1px solid var(--mkt-border);
+  border-radius: 8px;
+}
+.mkt-dialog::backdrop {
+  background: rgb(27 35 51 / 45%);
+}
+.mkt-dispute {
+  margin: 8px 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--mkt-border);
+}
 .mkt-field input,
 .mkt-field textarea {
   width: 100%;

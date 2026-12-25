@@ -161,6 +161,7 @@ describe('company screens', () => {
     );
 
     await userEvent.click(await screen.findByRole('button', { name: 'Release to candidate' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm release' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('taking longer than expected');
     expect(releaseEscrow).toHaveBeenCalledOnce();
@@ -181,6 +182,7 @@ describe('company screens', () => {
       }),
     );
     await userEvent.click(await screen.findByRole('button', { name: 'Release to candidate' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm release' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('already released');
   });
 
