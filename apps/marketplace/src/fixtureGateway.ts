@@ -158,7 +158,7 @@ export function createFixtureGateway({ seeded = false } = {}): MarketplaceGatewa
     if (!escrow) throw new ApiError(409, 'gig_not_awarded');
     return escrow;
   };
-  const isAccepted = (gigId: number, profileId: string | undefined) =>
+  const isAccepted = (gigId: number, profileId: string | null | undefined) =>
     bids.some((b) => b.gigId === gigId && b.status === 'accepted' && b.profileId === profileId);
   /** The gig's company or the accepted candidate; anyone else learns nothing about it. */
   const asParty = (gigId: number) => {
