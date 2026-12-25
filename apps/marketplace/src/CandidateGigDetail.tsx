@@ -4,8 +4,23 @@ import type { Session } from '@seleto/auth';
 import { BidForm } from './BidForm';
 import { Forbidden, Money, Resolved, StatusBadge } from './components';
 import { useMarketplace } from './context';
+import { EscrowPanel } from './EscrowPanel';
 import { useRequest } from './useRequest';
 import type { Bid } from './types';
+
+function CandidateEscrow({ gigId }: { gigId: number }) {
+  const { gateway } = useMarketplace();
+  const { state, reload } = useRequest(() => gateway.getEscrow(gigId), [gateway, gigId]);
+  return (
+    <Resolved state={state} subject="escrow" loading="Loading the escrow..." onRetry={reload}>
+      {(escrow) =>
+        escrow && (
+          <EscrowPanel gigId={gigId} escrow={escrow} viewer="candidate" onSettled={reload} />
+        )
+      }
+    </Resolved>
+  );
+}
 
 export function CandidateGigDetail({ session }: { session: Session }) {
   const { gateway } = useMarketplace();
@@ -31,7 +46,19 @@ export function CandidateGigDetail({ session }: { session: Session }) {
         {({ gigs, bid: fetched }) => {
           const bid = fetched ?? placed;
           const gig = gigs.find((g) => g.id === id);
+          const escrow = bid?.status === 'accepted' && <CandidateEscrow gigId={id} />;
           if (!gig) {
+            if (bid && fetched?.status === 'accepted') {
+              return (
+                <>
+                  <h3 id="gig-title">{fetched.gig.title}</h3>
+                  <p>
+                    You won this gig with a bid of <Money cents={bid.amountCents} />.
+                  </p>
+                  {escrow}
+                </>
+              );
+            }
             return (
               <p className="mkt-message">
                 This gig is not open anymore.
@@ -61,6 +88,7 @@ export function CandidateGigDetail({ session }: { session: Session }) {
               ) : (
                 <BidForm gigId={gig.id} onPlaced={onPlaced} />
               )}
+              {escrow}
             </>
           );
         }}

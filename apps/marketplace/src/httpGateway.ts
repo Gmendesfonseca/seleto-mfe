@@ -36,6 +36,11 @@ interface WireEscrow {
   amount_cents: number;
   currency: string;
   status: Escrow['status'];
+  disputed_at?: string | null;
+  dispute_reason?: string | null;
+  disputed_by?: Escrow['disputedBy'];
+  refunded_at?: string | null;
+  payout_status?: Escrow['payoutStatus'];
 }
 
 const toGig = (g: WireGig): Gig => ({
@@ -73,6 +78,11 @@ const toEscrow = (e: WireEscrow): Escrow => ({
   amountCents: e.amount_cents,
   currency: e.currency,
   status: e.status,
+  disputedAt: e.disputed_at ?? null,
+  disputeReason: e.dispute_reason ?? null,
+  disputedBy: e.disputed_by ?? null,
+  refundedAt: e.refunded_at ?? null,
+  payoutStatus: e.payout_status ?? null,
 });
 
 export function createHttpGateway(marketplaceBase: string): MarketplaceGateway {
@@ -90,6 +100,11 @@ export function createHttpGateway(marketplaceBase: string): MarketplaceGateway {
     } | null;
     if (!response.ok) throw new ApiError(response.status, body?.error ?? null, body?.errors);
     return body as T;
+  }
+
+  async function postEscrow(gigId: number, action: string, body?: unknown) {
+    const path = `/gigs/${gigId}/escrow/${action}`;
+    return toEscrow(await request<WireEscrow>(path, { method: 'POST', body }));
   }
 
   return {
@@ -128,14 +143,11 @@ export function createHttpGateway(marketplaceBase: string): MarketplaceGateway {
         throw error;
       }
     },
-    async fundEscrow(gigId) {
-      return toEscrow(await request<WireEscrow>(`/gigs/${gigId}/escrow/fund`, { method: 'POST' }));
-    },
-    async releaseEscrow(gigId) {
-      return toEscrow(
-        await request<WireEscrow>(`/gigs/${gigId}/escrow/release`, { method: 'POST' }),
-      );
-    },
+    fundEscrow: (gigId) => postEscrow(gigId, 'fund'),
+    releaseEscrow: (gigId) => postEscrow(gigId, 'release'),
+    disputeEscrow: (gigId, reason) => postEscrow(gigId, 'dispute', { reason }),
+    refundEscrow: (gigId) => postEscrow(gigId, 'refund'),
+    payoutEscrow: (gigId) => postEscrow(gigId, 'payout'),
     async getBalances(gigId) {
       return toBalances(await request<WireBalances>(`/gigs/${gigId}/balances`));
     },

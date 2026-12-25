@@ -12,7 +12,7 @@ Rsbuild remote and a Vite remote, with one shared sign-in.
 - `apps/ranking` is the candidate ranking screen for a vacancy. Built with **Rsbuild** and
   `@module-federation/rsbuild-plugin`, and exposed as `ranking/RankingPage`.
 - `apps/marketplace` is the gig marketplace (post a gig, bid, accept, fund and release an escrow,
-  see ledger balances). Built with **Vite** and `@module-federation/vite`, and exposed as
+  dispute, refund and collect the payout, see ledger balances). Built with **Vite** and `@module-federation/vite`, and exposed as
   `marketplace/MarketplaceModule`.
 - `packages/auth` is the sign-in all three share: one instance at runtime, an access token held in
   memory and a refresh token in `sessionStorage`.
@@ -109,6 +109,25 @@ marketplace at `/marketplace`; the candidate sees the open gigs. Nothing leaves 
 the marketplace and its ledger balances are in-memory stand-ins that keep the same roles and ownership rules
 as the real services. Their data lasts until the page is reloaded.
 
+### Money screens
+
+Money moves only by decision of the party that gives it up, and the screens follow the marketplace's
+escrow states (`pending`, `funded`, `disputed`, `released`, `refunding`, `refunded`):
+
+| Who                | Can do                                                                                                             |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| Company            | Fund; release a funded escrow, or a disputed one (conceding); open a dispute                                       |
+| Accepted candidate | Open a dispute; refund a funded or disputed escrow (conceding); collect the payout of a released one (then `paid`) |
+
+Release and refund ask for confirmation. Each action waits for its result for a bounded time; after
+that, "Check again" only reads, so it never repeats the action. While a refund or payout is pending,
+the candidate can send the request again: the API moves the money once, and this is the way forward
+when the payment provider was unreachable. A status this front end does not know is shown by name,
+with no actions.
+
+**There is no arbiter:** a dispute nobody concedes keeps the money held. A change made by the other
+party appears when the page is loaded again.
+
 ### Against a local seleto-backend
 
 ```sh
@@ -190,6 +209,10 @@ socket URL, or in fixture mode, no socket is opened.
 | `pnpm test`                          | Vitest: auth package, marketplace screens and forms, ranking             |
 | `pnpm test:e2e`                      | Builds the apps (fixtures on), serves previews, runs Playwright          |
 
+The marketplace harness holds one example gig per escrow state. It signs in as the company; open
+`http://localhost:3002/?as=candidate` for the candidate's side. The "in progress" examples are never
+confirmed, so they also show the timeout.
+
 `pnpm test:e2e` needs a Chromium for the pinned Playwright version. If none is cached, run
 `pnpm exec playwright install chromium`.
 
@@ -207,8 +230,8 @@ socket URL, or in fixture mode, no socket is opened.
 - One auth instance: after the host, the ranking remote and the marketplace remote have rendered,
   the auth module has been evaluated exactly once (`window.__SELETO_AUTH_EVALUATIONS__ === 1`).
 - Marketplace flow in fixture mode: a company posts a gig, a candidate bids, the company accepts,
-  funds (waiting for the payment provider and the ledger) and releases, and the ledger balances
-  change. Another company's gig is reported as not accessible, both roles fit at 375px and 1440px
+  funds (waiting for the payment provider and the ledger) and releases after confirming, the ledger
+  balances change, and the candidate collects the payout. Another company's gig is reported as not accessible, both roles fit at 375px and 1440px
   without horizontal scroll, and the post-a-gig form works with the keyboard alone.
 
 ## Types

@@ -67,6 +67,11 @@ export function CandidateGigs({ session }: { session: Session }) {
                       Your bid <Money cents={bid.amountCents} />
                     </p>
                     <p className="mkt-hint">Gig {bid.gig.status}</p>
+                    {bid.status === 'accepted' && (
+                      <Link className="mkt-button" to={`gigs/${bid.gigId}`}>
+                        View payment<span className="mkt-sr"> for {bid.gig.title}</span>
+                      </Link>
+                    )}
                   </li>
                 ))}
               </ul>
