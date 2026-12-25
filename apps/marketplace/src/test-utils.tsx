@@ -56,6 +56,15 @@ export function fakeGateway(overrides: Partial<MarketplaceGateway> = {}): Market
     releaseEscrow: async () => {
       throw new Error('releaseEscrow not stubbed');
     },
+    disputeEscrow: async () => {
+      throw new Error('disputeEscrow not stubbed');
+    },
+    refundEscrow: async () => {
+      throw new Error('refundEscrow not stubbed');
+    },
+    payoutEscrow: async () => {
+      throw new Error('payoutEscrow not stubbed');
+    },
     getBalances: async (gigId) => balances(gigId),
     ...overrides,
   };
@@ -103,6 +112,11 @@ export const escrow = (overrides: Partial<Escrow> = {}): Escrow => ({
   amountCents: 90000,
   currency: 'BRL',
   status: 'pending',
+  disputedAt: null,
+  disputeReason: null,
+  disputedBy: null,
+  refundedAt: null,
+  payoutStatus: null,
   ...overrides,
 });
 

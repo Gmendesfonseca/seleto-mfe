@@ -21,12 +21,27 @@ export interface MyBid extends Bid {
   gig: Pick<Gig, 'id' | 'title' | 'status'>;
 }
 
+/** The API may add statuses before this screen knows them, so any string is accepted. */
+export type EscrowStatus =
+  | 'pending'
+  | 'funded'
+  | 'released'
+  | 'disputed'
+  | 'refunding'
+  | 'refunded'
+  | (string & {});
+
 export interface Escrow {
   id: number;
   gigId: number;
   amountCents: number;
   currency: string;
-  status: 'pending' | 'funded' | 'released';
+  status: EscrowStatus;
+  disputedAt: string | null;
+  disputeReason: string | null;
+  disputedBy: 'company' | 'candidate' | null;
+  refundedAt: string | null;
+  payoutStatus: 'pending' | 'paid' | (string & {}) | null;
 }
 
 export interface AccountBalance {

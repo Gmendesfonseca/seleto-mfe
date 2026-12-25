@@ -30,6 +30,9 @@ export interface MarketplaceGateway {
   getEscrow(gigId: number): Promise<Escrow | null>;
   fundEscrow(gigId: number): Promise<Escrow>;
   releaseEscrow(gigId: number): Promise<Escrow>;
+  disputeEscrow(gigId: number, reason: string): Promise<Escrow>;
+  refundEscrow(gigId: number): Promise<Escrow>;
+  payoutEscrow(gigId: number): Promise<Escrow>;
   /** Rejects with `gig_not_awarded` (409) before a bid is accepted and `ledger_unavailable` (502) when the ledger cannot be reached. */
   getBalances(gigId: number): Promise<Balances>;
 }

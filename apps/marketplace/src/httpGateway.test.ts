@@ -82,3 +82,46 @@ describe('http gateway reads', () => {
     });
   });
 });
+
+describe('http gateway escrow', () => {
+  const gateway = createHttpGateway('/marketplace-api');
+  const wire = {
+    id: 1,
+    gig_id: 4,
+    amount_cents: 900,
+    currency: 'BRL',
+    status: 'disputed',
+    disputed_at: '2026-03-10T15:00:00Z',
+    dispute_reason: 'Late',
+    disputed_by: 'company',
+    refunded_at: null,
+    payout_status: null,
+  };
+
+  it('posts the dispute reason and maps the dispute fields', async () => {
+    authFetch.mockResolvedValue(reply(200, wire));
+    const result = await gateway.disputeEscrow(4, 'Late');
+    const [url, init] = authFetch.mock.calls[0]!;
+    expect(url).toBe('/marketplace-api/gigs/4/escrow/dispute');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body)).toEqual({ reason: 'Late' });
+    expect(result).toMatchObject({
+      disputedAt: '2026-03-10T15:00:00Z',
+      disputeReason: 'Late',
+      disputedBy: 'company',
+      refundedAt: null,
+      payoutStatus: null,
+    });
+  });
+
+  it.each([
+    ['refundEscrow', 'refund'],
+    ['payoutEscrow', 'payout'],
+  ] as const)('%s posts to the %s route', async (method, route) => {
+    authFetch.mockResolvedValue(reply(201, { ...wire, payout_status: 'pending' }));
+    const result = await gateway[method](4);
+    expect(authFetch.mock.calls[0]![0]).toBe(`/marketplace-api/gigs/4/escrow/${route}`);
+    expect(authFetch.mock.calls[0]![1].method).toBe('POST');
+    expect(result.payoutStatus).toBe('pending');
+  });
+});
