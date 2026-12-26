@@ -1,9 +1,11 @@
 import { getAuth } from '@seleto/auth';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { FormError, type Problem } from './FormError';
 import type { PasswordError, PasswordSource } from './passwordApi';
+import { useLinkKey } from './useLinkKey';
 import { useLoad } from './useLoad';
+import { useSubmit } from './useSubmit';
 
 const MIN_LENGTH = 8;
 const CHANGED = 'Your password was changed. Sign in with the new one.';
@@ -13,18 +15,11 @@ interface FormProblem extends Problem {
 }
 
 export function ResetPassword({ source, linkKey }: { source: PasswordSource; linkKey: string }) {
-  const navigate = useNavigate();
-  // The only copy of the key from here on: the address is rewritten right away. A layout effect
-  // would run before the router listens to the history, and the rewrite would be missed.
-  const [secret] = useState(linkKey);
+  const secret = useLinkKey(linkKey, '/reset-password');
   const [refused, setRefused] = useState(false);
   const { state, retry } = useLoad('link', async (signal) =>
     secret ? source.checkKey(secret, signal) : false,
   );
-
-  useEffect(() => {
-    if (linkKey) navigate('/reset-password', { replace: true });
-  }, [linkKey, navigate]);
 
   let body;
   if (refused || (state.status === 'ready' && !state.data)) {
@@ -81,14 +76,12 @@ function NewPassword({
   onRefused: () => void;
 }) {
   const navigate = useNavigate();
-  const [problem, setProblem] = useState<FormProblem | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { problem, setProblem, busy, submit } = useSubmit<FormProblem>();
   const [shown, setShown] = useState(false);
-  const sending = useRef(false);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (sending.current) return;
+    if (busy) return;
     const data = new FormData(event.currentTarget);
     const password = String(data.get('password'));
     if (password.length < MIN_LENGTH) {
@@ -97,21 +90,18 @@ function NewPassword({
     if (password !== data.get('confirmation')) {
       return setProblem({ message: 'The passwords do not match', field: 'confirmation' });
     }
-    sending.current = true;
-    setBusy(true);
-    setProblem(null);
-    try {
-      if (!(await source.reset(secret, password))) return onRefused();
-      // The API has ended every session of the account; this one ends in all its tabs too.
-      void getAuth().signOut();
-      navigate('/signin', { replace: true, state: { notice: CHANGED } });
-    } catch (error) {
-      const { message, invalidInput } = error as PasswordError;
-      setProblem({ message, field: invalidInput ? 'password' : undefined });
-    } finally {
-      sending.current = false;
-      setBusy(false);
-    }
+    void submit(
+      async () => {
+        if (!(await source.reset(secret, password))) return onRefused();
+        // The API has ended every session of the account; this one ends in all its tabs too.
+        void getAuth().signOut();
+        navigate('/signin', { replace: true, state: { notice: CHANGED } });
+      },
+      (error) => {
+        const { message, invalidInput } = error as PasswordError;
+        return { message, field: invalidInput ? 'password' : undefined };
+      },
+    );
   }
 
   const field = (name: 'password' | 'confirmation', hint?: string) => {
@@ -128,7 +118,7 @@ function NewPassword({
   };
 
   return (
-    <form onSubmit={submit} className="signin__form" noValidate>
+    <form onSubmit={save} className="signin__form" noValidate>
       {problem && <FormError id="reset-error" problem={problem} />}
       <label htmlFor="reset-password">New password</label>
       <input {...field('password', 'reset-hint')} />

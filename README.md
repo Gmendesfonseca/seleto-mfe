@@ -170,6 +170,23 @@ once. Both pages work signed in or out and do not wait for the session.
 In fixture mode `/reset-password/fixture-good-key` is a good key and any other one is bad. Nothing
 is e-mailed and the fixture password does not change.
 
+### Change of email address
+
+A signed-in user of either type opens "Change email address" (`/account/email`) and gives the new
+address and the current password. The answer is the same whether or not the address is taken. The
+e-mailed link is `<app>/change-email/<key>`; a key lasts 24 hours and works once, and a password
+reset or a newer request cancels it.
+
+- Opening the link changes nothing, because mail scanners and previews open links too: the user
+  presses "Confirm this email address". The page works signed in or out.
+- The key is handled like the reset one: it leaves the address at once, is held in memory only (so a
+  reload loses it), and `/change-email/...` is kept out of nginx's access log.
+- A successful change ends the local session, in every tab of it, and goes to sign-in.
+
+In fixture mode the password `wrong-password` is refused and any other is accepted;
+`/change-email/fixture-good-key` confirms, `fixture-taken-key` reports a taken address and any other
+key is bad.
+
 ### Money screens
 
 Money moves only by decision of the party that gives it up, and the screens follow the marketplace's
@@ -204,7 +221,8 @@ server proxies `/marketplace-api/*` to `MARKETPLACE_UPSTREAM` (default `http://l
 the same path the image exposes. The ranking remote calls `GET {VITE_API_URL}/vacancies/:id/best-candidates?limit=20`, the host
 `GET {VITE_API_URL}/vacancies`, and the marketplace remote `GET {VITE_API_URL}/persons/:id`. The
 password pages send `PATCH {VITE_API_URL}/auth/forgot-password`, `/auth/password` and
-`/auth/reset-password`; the API's `FRONTEND_URL` has to be this app's address so that its e-mails
+`/auth/reset-password`. The email change sends `POST {VITE_API_URL}/users/:id/email` and
+`PATCH {VITE_API_URL}/auth/confirm-email`. The API's `FRONTEND_URL` has to be this app's address so that its e-mails
 link here.
 
 ### Docker image
@@ -296,6 +314,9 @@ confirmed, so they also show the timeout. It also holds more than one page of ev
 - Password reset: the same answer for any address; the key leaves the address and the history and no
   request after the first repeats it; a bad key and a reload explain themselves; one request on a
   double click, after which a duplicated tab is signed out; both pages fit at 375px.
+- Email change: a wrong password marks its field without signing out; opening the link sends
+  nothing, and the key leaves the address and the history; one request on a double click, after which
+  a duplicated tab is signed out; a bad key and a taken address explain themselves; 375px.
 - Sign-in: a wrong password is announced and focused, the access token never reaches storage (only
   the refresh token does), a reload restores the session, a sign-out clears it, and the navigation
   follows the role in the token.
@@ -359,7 +380,7 @@ All package versions are pinned exactly (the GitHub Actions in CI use major tags
   for a harness with fixture data.
 - Types are fetched while the host builds. If the remote is unreachable then, the build still
   succeeds without types (see [docs/upstream-notes.md](docs/upstream-notes.md)).
-- The browser's own list of visited pages may keep a reset link that was opened; the app can only
+- The browser's own list of visited pages may keep a reset or email-change link that was opened; the app can only
   rewrite the current history entry.
 - Only Chromium is covered by the e2e test.
 - The lists have no total. When the number of items is an exact multiple of the page size, the last
