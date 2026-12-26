@@ -11,9 +11,11 @@ export {
   AuthError,
   REFRESH_TOKEN_KEY,
   createAuthClient,
+  isExpired,
   type AuthClient,
   type AuthClientOptions,
   type AuthErrorCode,
+  type SessionChannel,
   type AuthState,
   type Session,
 } from './client';
@@ -45,7 +47,11 @@ export interface ConfigureAuthOptions extends AuthClientOptions {
 
 /** Called once by the host. Remotes only read the instance, so they must share this module. */
 export function configureAuth({ fixtures, ...options }: ConfigureAuthOptions): AuthClient {
+  instance?.dispose();
   instance = createAuthClient({
+    ...(typeof BroadcastChannel === 'undefined'
+      ? {}
+      : { channel: new BroadcastChannel('seleto.auth') }),
     ...options,
     ...(fixtures && !options.fetch ? { fetch: createFixtureIdentityFetch() } : {}),
   });

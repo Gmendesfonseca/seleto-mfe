@@ -36,6 +36,17 @@ export function decodeClaims(token: string): Claims | null {
   }
 }
 
+/** The session a token belongs to (`sid`), when the token says so. */
+export function sessionIdOf(token: string): string | null {
+  try {
+    return text(
+      (JSON.parse(base64UrlToText(token.split('.')[1] ?? '')) as { sid?: unknown }).sid,
+    );
+  } catch {
+    return null;
+  }
+}
+
 /** A token with a companyId belongs to a company user; candidates carry a null companyId. */
 export function roleOf(claims: Claims): Role {
   return claims.companyId ? 'company' : 'candidate';
