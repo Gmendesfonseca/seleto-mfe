@@ -41,7 +41,7 @@ mkdir -p "$(dirname "$PROXY")"
     # Only the browser-facing marketplace routes pass; the webhook and health routes stay internal.
     cat <<RULES
 set \$marketplace_upstream "${MARKETPLACE_URL%/}";
-location ~ ^/marketplace-api/(gigs(/[^/]+/(bids(/[^/]+/accept)?|escrow(/fund|/release)?|balances))?|bids/mine)\$ {
+location ~ ^/marketplace-api/(gigs(/[^/]+/(bids(/[^/]+/accept)?|escrow(/fund|/release|/dispute|/refund|/payout)?|balances))?|bids/mine)\$ {
   rewrite ^/marketplace-api/(.*)\$ /\$1 break;
   proxy_pass \$marketplace_upstream;
 }

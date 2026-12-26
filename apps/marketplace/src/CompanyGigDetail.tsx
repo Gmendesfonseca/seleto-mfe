@@ -4,9 +4,9 @@ import type { Session } from '@seleto/auth';
 import { Empty, ErrorMessage, Forbidden, Money, Resolved, StatusBadge } from './components';
 import { useMarketplace } from './context';
 import { ApiError } from './gateway';
-import { useEscrowActions } from './useEscrowActions';
+import { EscrowPanel } from './EscrowPanel';
 import { messageOf, useRequest } from './useRequest';
-import type { Bid, Escrow } from './types';
+import type { Bid } from './types';
 
 function Ledger({ gigId, version }: { gigId: number; version: number }) {
   const { gateway } = useMarketplace();
@@ -32,76 +32,6 @@ function Ledger({ gigId, version }: { gigId: number; version: number }) {
           </dl>
         )}
       </Resolved>
-    </section>
-  );
-}
-
-function EscrowPanel({
-  gigId,
-  escrow,
-  onSettled,
-}: {
-  gigId: number;
-  escrow: Escrow;
-  onSettled: () => void;
-}) {
-  const { operation, fund, release, retry } = useEscrowActions({
-    gigId,
-    amountCents: escrow.amountCents,
-    onSettled,
-  });
-  const working = operation.kind === 'working';
-
-  return (
-    <section aria-labelledby="escrow-title" className="mkt-card">
-      <div className="mkt-card__head">
-        <h3 id="escrow-title">Escrow</h3>
-        <StatusBadge status={escrow.status} />
-      </div>
-      <p>
-        Amount <Money cents={escrow.amountCents} />
-      </p>
-      {escrow.status === 'pending' && (
-        <button
-          type="button"
-          className="mkt-button mkt-button--primary"
-          disabled={working}
-          onClick={fund}
-        >
-          Fund escrow
-        </button>
-      )}
-      {escrow.status === 'funded' && (
-        <button
-          type="button"
-          className="mkt-button mkt-button--primary"
-          disabled={working}
-          onClick={release}
-        >
-          Release to candidate
-        </button>
-      )}
-      {escrow.status === 'released' && <p>The payment was released to the candidate.</p>}
-
-      {operation.kind === 'working' && (
-        <output className="mkt-message">
-          {operation.action === 'fund'
-            ? 'Waiting for the payment provider to confirm the funding...'
-            : 'Waiting for the ledger to record the release...'}
-        </output>
-      )}
-      {operation.kind === 'timeout' && (
-        <div role="alert" className="mkt-message mkt-message--error">
-          <p>
-            This is taking longer than expected. The{' '}
-            {operation.action === 'fund' ? 'funding' : 'release'} may still complete.
-          </p>
-          <button type="button" className="mkt-button" onClick={() => retry(operation.action)}>
-            {operation.action === 'fund' ? 'Retry funding' : 'Check again'}
-          </button>
-        </div>
-      )}
-      {operation.kind === 'error' && <ErrorMessage message={operation.message} />}
     </section>
   );
 }
@@ -196,7 +126,9 @@ export function CompanyGigDetail({ session }: { session: Session }) {
                 <h3 id="bids-title">Bids</h3>
                 <BidList bids={bids} canAccept={!accepted} onAccepted={refresh} />
               </section>
-              {escrow && <EscrowPanel gigId={gigId} escrow={escrow} onSettled={refresh} />}
+              {escrow && (
+                <EscrowPanel gigId={gigId} escrow={escrow} viewer="company" onSettled={refresh} />
+              )}
               {escrow && <Ledger gigId={gigId} version={version} />}
             </>
           );

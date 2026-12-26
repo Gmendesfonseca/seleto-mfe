@@ -3,7 +3,7 @@ import { expectNoHorizontalScroll, openAs, signIn, signOut } from './helpers';
 
 const MARKETPLACE = '/marketplace';
 
-test('company posts a gig, a candidate bids, the company accepts, funds and releases', async ({
+test('company posts a gig, a candidate bids, the company funds and releases, the candidate is paid', async ({
   page,
 }) => {
   await openAs(page, 'company', MARKETPLACE);
@@ -43,9 +43,17 @@ test('company posts a gig, a candidate bids, the company accepts, funds and rele
   await expect(ledger).toContainText(/900,00/);
 
   await escrow.getByRole('button', { name: 'Release to candidate' }).click();
+  await page.getByRole('button', { name: 'Confirm release' }).click();
   await expect(escrow).toContainText('released to the candidate');
   await expect(ledger.getByText('candidate_payable:fixture-candidate')).toBeVisible();
   await expect(ledger.locator('dd').last()).toContainText(/900,00/);
+  await signOut(page);
+
+  await signIn(page, 'candidate');
+  await page.getByRole('link', { name: 'Marketplace' }).click();
+  await page.getByRole('link', { name: /View payment/ }).click();
+  await escrow.getByRole('button', { name: 'Collect payout' }).click();
+  await expect(escrow).toContainText('Payout paid');
 });
 
 test("another company's gig is reported as not accessible", async ({ page }) => {
