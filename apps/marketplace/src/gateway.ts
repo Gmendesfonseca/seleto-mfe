@@ -19,11 +19,13 @@ export class ApiError extends Error {
 }
 
 export interface MarketplaceGateway {
-  listGigs(): Promise<Gig[]>;
-  listMyGigs(): Promise<Gig[]>;
-  listMyBids(): Promise<MyBid[]>;
+  /** Open gigs, newest first; `before` is the last id of the previous page. */
+  listGigs(before?: number): Promise<Gig[]>;
+  listMyGigs(before?: number): Promise<Gig[]>;
+  listMyBids(before?: number): Promise<MyBid[]>;
   createGig(input: GigInput): Promise<Gig>;
-  listBids(gigId: number): Promise<Bid[]>;
+  /** Oldest first; `after` is the last id of the previous page. */
+  listBids(gigId: number, after?: number): Promise<Bid[]>;
   createBid(gigId: number, input: BidInput): Promise<Bid>;
   acceptBid(gigId: number, bidId: number): Promise<{ gig: Gig; bid: Bid }>;
   /** Resolves to null while the gig has no escrow (not awarded yet). */
@@ -35,4 +37,6 @@ export interface MarketplaceGateway {
   payoutEscrow(gigId: number): Promise<Escrow>;
   /** Rejects with `gig_not_awarded` (409) before a bid is accepted and `ledger_unavailable` (502) when the ledger cannot be reached. */
   getBalances(gigId: number): Promise<Balances>;
+  /** Null when there is no name to read; rejects with 403 or 404 when this user may not read it. */
+  getPersonName(profileId: string): Promise<string | null>;
 }

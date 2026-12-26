@@ -3,7 +3,7 @@
 # point at any backend.
 #   SELETO_API_URL                    API base URL as the browser reaches it (default http://localhost:3000/api/v1)
 #   SELETO_USE_FIXTURES               "true" renders built-in fixtures (default: true when SELETO_API_URL is unset)
-#   SELETO_VACANCY_ID                 vacancy opened by the sidebar link (default: first vacancy the API lists)
+#   SELETO_VACANCY_ID                 default vacancy linked in the sidebar (default: none, the company picks one)
 #   SELETO_NOTIFICATIONS_SOCKET_URL   Phoenix socket for live status updates
 #   SELETO_MARKETPLACE_URL            marketplace base URL as this container reaches it; proxied at /marketplace-api/
 set -eu

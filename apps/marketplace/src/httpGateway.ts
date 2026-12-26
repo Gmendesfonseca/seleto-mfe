@@ -85,11 +85,19 @@ const toEscrow = (e: WireEscrow): Escrow => ({
   payoutStatus: e.payout_status ?? null,
 });
 
-export function createHttpGateway(marketplaceBase: string): MarketplaceGateway {
+export function createHttpGateway(
+  marketplaceBase: string,
+  identityBase?: string,
+): MarketplaceGateway {
   const market = marketplaceBase.replace(/\/+$/, '');
+  const identity = identityBase?.replace(/\/+$/, '');
 
-  async function request<T>(path: string, init: { method?: string; body?: unknown } = {}) {
-    const response = await getAuth().authFetch(`${market}${path}`, {
+  async function request<T>(
+    path: string,
+    init: { method?: string; body?: unknown } = {},
+    base = market,
+  ) {
+    const response = await getAuth().authFetch(`${base}${path}`, {
       method: init.method ?? 'GET',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
@@ -102,27 +110,32 @@ export function createHttpGateway(marketplaceBase: string): MarketplaceGateway {
     return body as T;
   }
 
+  const cursor = (name: string, id: number | undefined, joiner = '?') =>
+    id === undefined ? '' : `${joiner}${name}=${id}`;
+
   async function postEscrow(gigId: number, action: string, body?: unknown) {
     const path = `/gigs/${gigId}/escrow/${action}`;
     return toEscrow(await request<WireEscrow>(path, { method: 'POST', body }));
   }
 
   return {
-    async listGigs() {
-      return (await request<WireGig[]>('/gigs')).map(toGig);
+    async listGigs(before) {
+      return (await request<WireGig[]>(`/gigs${cursor('before', before)}`)).map(toGig);
     },
-    async listMyGigs() {
-      return (await request<WireGig[]>('/gigs?mine=true')).map(toGig);
+    async listMyGigs(before) {
+      const path = `/gigs?mine=true${cursor('before', before, '&')}`;
+      return (await request<WireGig[]>(path)).map(toGig);
     },
-    async listMyBids() {
-      return (await request<WireMyBid[]>('/bids/mine')).map(toMyBid);
+    async listMyBids(before) {
+      return (await request<WireMyBid[]>(`/bids/mine${cursor('before', before)}`)).map(toMyBid);
     },
     async createGig({ title, description, budgetCents }) {
       const body = { title, description, budget_cents: budgetCents };
       return toGig(await request<WireGig>('/gigs', { method: 'POST', body }));
     },
-    async listBids(gigId) {
-      return (await request<WireBid[]>(`/gigs/${gigId}/bids`)).map(toBid);
+    async listBids(gigId, after) {
+      const path = `/gigs/${gigId}/bids${cursor('after', after)}`;
+      return (await request<WireBid[]>(path)).map(toBid);
     },
     async createBid(gigId, { amountCents, message }) {
       const body = { amount_cents: amountCents, message };
@@ -150,6 +163,12 @@ export function createHttpGateway(marketplaceBase: string): MarketplaceGateway {
     payoutEscrow: (gigId) => postEscrow(gigId, 'payout'),
     async getBalances(gigId) {
       return toBalances(await request<WireBalances>(`/gigs/${gigId}/balances`));
+    },
+    async getPersonName(profileId) {
+      if (!identity) return null;
+      const path = `/persons/${encodeURIComponent(profileId)}`;
+      const person = await request<{ user?: { name?: string } }>(path, {}, identity);
+      return person.user?.name || null;
     },
   };
 }

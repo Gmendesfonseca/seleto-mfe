@@ -1,10 +1,15 @@
 import { getAuth, useAuthState, type Role } from '@seleto/auth';
 import { useEffect, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { config, defaultVacancyId } from './config';
 import { MarketplaceRoute } from './MarketplaceRoute';
 import { RankingRoute } from './RankingRoute';
+import { SessionUnavailable } from './SessionUnavailable';
 import { SignIn } from './SignIn';
-import { useVacancyId } from './useVacancyId';
+import { createVacancySource } from './vacancyApi';
+import { VacancyList } from './VacancyList';
+
+const vacancies = createVacancySource(config);
 
 function Home({ role }: { role: Role }) {
   return (
@@ -63,7 +68,6 @@ function Shell() {
     signedOutOnPurpose = false;
   }, []);
   const role = session!.role;
-  const vacancyId = useVacancyId();
   return (
     <div className="shell">
       <a className="skip-link" href="#content">
@@ -87,20 +91,34 @@ function Shell() {
         <NavLink to="/" end>
           Overview
         </NavLink>
-        {role === 'company' && vacancyId && (
-          <NavLink to={`/vacancies/${vacancyId}/ranking`}>Vacancy ranking</NavLink>
+        {role === 'company' && (
+          <NavLink to="/vacancies" end>
+            Vacancies
+          </NavLink>
+        )}
+        {role === 'company' && defaultVacancyId && (
+          <NavLink to={`/vacancies/${encodeURIComponent(defaultVacancyId)}/ranking`}>
+            Vacancy ranking
+          </NavLink>
         )}
         <NavLink to="/marketplace">Marketplace</NavLink>
       </nav>
       <main id="content" className="shell__content">
         <Routes>
           <Route path="/" element={<Home role={role} />} />
-          <Route path="/vacancies" element={<Navigate to="/" replace />} />
+          <Route
+            path="/vacancies"
+            element={
+              <RequireRole only="company">
+                <VacancyList source={vacancies} />
+              </RequireRole>
+            }
+          />
           <Route
             path="/vacancies/:id/ranking"
             element={
               <RequireRole only="company">
-                <RankingRoute />
+                <RankingRoute source={vacancies} />
               </RequireRole>
             }
           />
@@ -113,7 +131,9 @@ function Shell() {
 }
 
 export function App() {
-  const { status } = useAuthState();
+  const auth = useAuthState();
+  const { status } = auth;
+  if (auth.status === 'unavailable') return <SessionUnavailable message={auth.message} />;
   return (
     <Routes>
       <Route

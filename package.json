@@ -12,7 +12,7 @@
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "typecheck": "pnpm --filter ranking --filter marketplace build && pnpm --filter ranking --filter marketplace --filter @seleto/auth typecheck && node scripts/typecheck-host.mjs && tsc -p e2e/tsconfig.json",
-    "test": "pnpm --filter ranking --filter marketplace --filter @seleto/auth test",
+    "test": "pnpm --filter host --filter ranking --filter marketplace --filter @seleto/auth test",
     "test:e2e": "VITE_USE_FIXTURES=true pnpm build && playwright test"
   },
   "devDependencies": {

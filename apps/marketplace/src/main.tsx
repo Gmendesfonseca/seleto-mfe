@@ -13,7 +13,7 @@ import { createFixtureGateway } from './fixtureGateway';
 
 // Standalone harness: the module can be developed without the host. It signs in as the fixture
 // company, or as the candidate with `?as=candidate`, over one example gig per escrow state.
-const gateway = createFixtureGateway({ seeded: true });
+const gateway = createFixtureGateway({ seeded: true, bulk: true });
 
 function Harness() {
   const { status } = useAuthState();

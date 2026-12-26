@@ -9,6 +9,7 @@ export type CandidatesState =
   | { status: 'success'; candidates: CandidateMatch[] };
 
 const FIXTURE_STATE: CandidatesState = { status: 'success', candidates: fixtureCandidates };
+const NONE: CandidatesState = { status: 'success', candidates: [] };
 
 export function useCandidates({ vacancyId, apiUrl, useFixtures }: RankingPageProps) {
   const [attempt, setAttempt] = useState(0);
@@ -33,7 +34,8 @@ export function useCandidates({ vacancyId, apiUrl, useFixtures }: RankingPagePro
   }, [apiUrl, vacancyId, useFixtures, requestKey]);
 
   let state: CandidatesState = { status: 'loading' };
-  if (useFixtures) state = FIXTURE_STATE;
+  // The fixtures hold candidates for one vacancy; the other fixture vacancies have none.
+  if (useFixtures) state = vacancyId.startsWith('fixture-vacancy-') ? NONE : FIXTURE_STATE;
   else if (settled?.key === requestKey) state = settled.state;
 
   return { state, retry: () => setAttempt((n) => n + 1) };

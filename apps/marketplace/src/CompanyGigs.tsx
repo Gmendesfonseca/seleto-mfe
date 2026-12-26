@@ -1,19 +1,15 @@
 import { Link } from 'react-router-dom';
 import type { Session } from '@seleto/auth';
-import { Empty, Money, Resolved, StatusBadge } from './components';
+import { Money, StatusBadge } from './components';
 import { useMarketplace } from './context';
 import { GigForm } from './GigForm';
-import { useRequest } from './useRequest';
+import { PagedItems } from './PagedItems';
+import { usePagedList } from './usePagedList';
 import type { Gig } from './types';
-
-export function useOwnGigs(companyId: string) {
-  const { gateway } = useMarketplace();
-  return useRequest(() => gateway.listMyGigs(), [gateway, companyId]);
-}
 
 function GigItem({ gig }: { gig: Gig }) {
   return (
-    <li className="mkt-card">
+    <>
       <div className="mkt-card__head">
         <h3>{gig.title}</h3>
         <StatusBadge status={gig.status} />
@@ -25,32 +21,29 @@ function GigItem({ gig }: { gig: Gig }) {
       <Link className="mkt-button" to={`gigs/${gig.id}`}>
         Bids and payment<span className="mkt-sr"> for {gig.title}</span>
       </Link>
-    </li>
+    </>
   );
 }
 
 export function CompanyGigs({ session }: { session: Session }) {
-  const { state, reload } = useOwnGigs(session.claims.companyId!);
+  const { gateway } = useMarketplace();
+  const gigs = usePagedList(`my-gigs:${session.claims.companyId}`, (before) =>
+    gateway.listMyGigs(before),
+  );
   return (
     <div className="mkt-stack">
-      <GigForm onCreated={reload} />
-      <section aria-labelledby="own-gigs">
+      <GigForm onCreated={gigs.refresh} />
+      <section aria-labelledby="own-gigs" className="mkt-stack">
         <h3 id="own-gigs">My gigs</h3>
-        <Resolved state={state} subject="list" loading="Loading your gigs..." onRetry={reload}>
-          {(gigs) =>
-            gigs.length === 0 ? (
-              <Empty>
-                You have not posted a gig yet. Use the form above to post the first one.
-              </Empty>
-            ) : (
-              <ul className="mkt-list">
-                {gigs.map((gig) => (
-                  <GigItem key={gig.id} gig={gig} />
-                ))}
-              </ul>
-            )
-          }
-        </Resolved>
+        <PagedItems
+          list={gigs}
+          subject="list"
+          loading="Loading your gigs..."
+          empty="You have not posted a gig yet. Use the form above to post the first one."
+          noun="my gigs"
+        >
+          {(gig) => <GigItem gig={gig} />}
+        </PagedItems>
       </section>
     </div>
   );

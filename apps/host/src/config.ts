@@ -26,3 +26,6 @@ export const config = {
   vacancyId: runtime.vacancyId ?? '',
   marketplaceApiUrl: runtime.marketplaceApiUrl ?? '/marketplace-api',
 };
+
+/** The vacancy the sidebar links to directly, when there is one. */
+export const defaultVacancyId = config.vacancyId || (config.useFixtures ? 'demo' : '');

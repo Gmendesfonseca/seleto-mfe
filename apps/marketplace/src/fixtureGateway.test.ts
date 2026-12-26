@@ -86,3 +86,28 @@ describe('fixture escrow', () => {
     expect((await gateway.listMyBids()).map((b) => b.status)).toEqual(Array(8).fill('accepted'));
   });
 });
+
+describe('standalone harness examples', () => {
+  it('fill more than one page of every list, with names to read and names refused', async () => {
+    const gateway = createFixtureGateway({ seeded: true, bulk: true });
+    await signInAs('company');
+    const own = await gateway.listMyGigs();
+    expect(own).toHaveLength(100);
+    expect(await gateway.listMyGigs(own.at(-1)!.id)).not.toHaveLength(0);
+    const popular = own.find((g) => g.title === 'Popular gig')!;
+    const bids = await gateway.listBids(popular.id);
+    expect(bids).toHaveLength(100);
+    expect(await gateway.listBids(popular.id, bids.at(-1)!.id)).not.toHaveLength(0);
+    const names = await Promise.allSettled(
+      bids.slice(0, 4).map((b) => gateway.getPersonName(b.profileId)),
+    );
+    expect(new Set(names.map((n) => n.status))).toEqual(new Set(['fulfilled', 'rejected']));
+
+    await signInAs('candidate');
+    for (const list of [gateway.listGigs, gateway.listMyBids]) {
+      const first = await list();
+      expect(first).toHaveLength(100);
+      expect(await list(first.at(-1)!.id)).not.toHaveLength(0);
+    }
+  });
+});

@@ -28,11 +28,12 @@ const PROFILES: Record<string, { sub: string; profileId: string; companyId: stri
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-function issue(email: string) {
+// Like the API: every refresh token is new, and the session id stays.
+function issue(email: string, sid: string = crypto.randomUUID()) {
   const profile = PROFILES[email]!;
   return {
-    accessToken: fixtureToken({ ...profile, typ: 'access' }),
-    refreshToken: `fixture-refresh:${email}`,
+    accessToken: fixtureToken({ ...profile, sid, typ: 'access' }),
+    refreshToken: `fixture-refresh:${email}:${sid}:${crypto.randomUUID()}`,
     expiresIn: 3600,
   };
 }
@@ -46,8 +47,10 @@ export function createFixtureIdentityFetch(): typeof fetch {
       return ok ? json(200, issue(body.email)) : json(401, { message: 'Invalid credentials' });
     }
     if (path.endsWith('/auth/refresh')) {
-      const email = String(body.refreshToken ?? '').replace('fixture-refresh:', '');
-      return email in PROFILES ? json(200, issue(email)) : json(401, { message: 'Invalid token' });
+      const [, email = '', sid] = String(body.refreshToken ?? '').split(':');
+      return email in PROFILES
+        ? json(200, issue(email, sid))
+        : json(401, { message: 'Invalid token' });
     }
     if (path.endsWith('/auth/logout')) return new Response(null, { status: 204 });
     return globalThis.fetch(input, init);
