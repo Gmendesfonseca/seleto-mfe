@@ -136,7 +136,8 @@ describe('asking for a link', () => {
       vi.stubGlobal('fetch', async () => new Response(body, { status: 200 }));
       const view = forgot(createPasswordSource({ apiUrl: API, useFixtures: false }));
       await userEvent.type(screen.getByLabelText('Email'), `${email}{Enter}`);
-      expect(await screen.findByText(SENT)).toHaveFocus();
+      const sent = await screen.findByText(SENT);
+      await waitFor(() => expect(sent).toHaveFocus());
       pages.push(view.container.innerHTML);
       view.unmount();
     }
@@ -166,7 +167,7 @@ describe('asking for a link', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(message);
-    expect(alert).toHaveFocus();
+    await waitFor(() => expect(alert).toHaveFocus());
     expect(screen.getByLabelText('Email')).toHaveValue('a@b.co');
     expect(screen.getByLabelText('Email')).toHaveAttribute('aria-invalid', 'false');
 
@@ -176,7 +177,7 @@ describe('asking for a link', () => {
   });
 
   it('ties a refused address to the field', async () => {
-    vi.stubGlobal('fetch', async () => new Response(null, { status: 400 }));
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 422 }));
     forgot(createPasswordSource({ apiUrl: API, useFixtures: false }));
     await userEvent.type(screen.getByLabelText('Email'), 'a@b.co{Enter}');
 
@@ -262,7 +263,7 @@ describe('the key in the link', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(BAD_KEY);
-    expect(alert).toHaveFocus();
+    await waitFor(() => expect(alert).toHaveFocus());
     expect(screen.queryByLabelText('New password')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('link', { name: 'Ask for a new link' }));
     expect(where()).toHaveTextContent('/forgot-password');
@@ -278,7 +279,7 @@ describe('the key in the link', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(message);
-    expect(alert).toHaveFocus();
+    await waitFor(() => expect(alert).toHaveFocus());
     fetchFn.mockImplementation(async () => new Response(null, { status: 204 }));
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByLabelText('New password')).toBeInTheDocument();
@@ -311,7 +312,7 @@ describe('choosing the new password', () => {
 
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent(message);
-    expect(alert).toHaveFocus();
+    await waitFor(() => expect(alert).toHaveFocus());
     const field = screen.getByLabelText(label);
     expect(field).toHaveAttribute('aria-invalid', 'true');
     expect(field).toHaveAccessibleDescription(expect.stringContaining(message));
@@ -320,7 +321,7 @@ describe('choosing the new password', () => {
     // The same mistake again takes the focus back to the message.
     save().focus();
     await userEvent.click(save());
-    expect(screen.getByRole('alert')).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveFocus());
   });
 
   it('accepts exactly 8 characters and goes to sign-in', async () => {
@@ -352,7 +353,7 @@ describe('choosing the new password', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(message);
-    expect(alert).toHaveFocus();
+    await waitFor(() => expect(alert).toHaveFocus());
     expect(newPassword()).toHaveValue('long-enough-1');
     expect(confirmation()).toHaveValue('long-enough-1');
 
@@ -368,7 +369,7 @@ describe('choosing the new password', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(BAD_KEY);
-    expect(alert).toHaveFocus();
+    await waitFor(() => expect(alert).toHaveFocus());
   });
 
   it('sends once on a double click and on a double submit', async () => {
@@ -410,7 +411,7 @@ describe('after the change', () => {
     await changePassword();
 
     const notice = await screen.findByText(CHANGED);
-    expect(notice).toHaveFocus();
+    await waitFor(() => expect(notice).toHaveFocus());
     expect(screen.getByRole('status')).toContainElement(notice);
     expect(where()).toHaveTextContent('/signin');
     expect(getAuth().getState().status).toBe('signedOut');
@@ -468,7 +469,7 @@ describe('whatever the session', () => {
 });
 
 it('reports a refused password without calling the key bad', async () => {
-  vi.stubGlobal('fetch', async () => new Response(null, { status: 400 }));
+  vi.stubGlobal('fetch', async () => new Response(null, { status: 422 }));
   const passwords = createPasswordSource({ apiUrl: API, useFixtures: false });
   await expect(passwords.reset('k', 'long-enough-1')).rejects.toEqual(
     new PasswordError('That password was not accepted. Try another one', true),

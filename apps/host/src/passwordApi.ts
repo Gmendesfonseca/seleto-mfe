@@ -34,7 +34,7 @@ export function createPasswordSource({
   // These routes are public: no token goes with them.
   async function send(path: string, body: unknown, signal?: AbortSignal) {
     const response = await sendJson(`${base}/${path}`, 'PATCH', body, { signal });
-    if (!response.ok && response.status !== 400 && response.status !== 401) {
+    if (!response.ok && response.status !== 422 && response.status !== 401) {
       throw new RequestError(UNREACHABLE);
     }
     return response;
@@ -43,7 +43,7 @@ export function createPasswordSource({
   return {
     async requestLink(email) {
       const response = await send('forgot-password', { email });
-      if (response.status === 400) throw new RequestError('Check the email address', true);
+      if (response.status === 422) throw new RequestError('Check the email address', true);
       if (!response.ok) throw new RequestError(UNREACHABLE);
     },
     async checkKey(key, signal) {
@@ -51,7 +51,7 @@ export function createPasswordSource({
     },
     async reset(key, newPassword) {
       const response = await send('reset-password', { secretKey: key, newPassword });
-      if (response.status === 400) {
+      if (response.status === 422) {
         throw new RequestError('That password was not accepted. Try another one', true);
       }
       return response.ok;

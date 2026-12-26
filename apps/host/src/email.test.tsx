@@ -195,7 +195,8 @@ describe('asking for the change', () => {
       const region = screen.getByRole('status');
       await fill();
       await userEvent.click(send());
-      expect(await screen.findByText(SENT)).toHaveFocus();
+      const sent = await screen.findByText(SENT);
+      await waitFor(() => expect(sent).toHaveFocus());
       expect(region).toHaveTextContent(SENT);
       pages.push(view.container.innerHTML);
       view.unmount();
@@ -212,7 +213,7 @@ describe('asking for the change', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('That password is not correct');
-    expect(alert).toHaveFocus();
+    await waitFor(() => expect(alert).toHaveFocus());
     expect(password()).toHaveAttribute('aria-invalid', 'true');
     expect(password()).toHaveAccessibleDescription('That password is not correct');
     expect(address()).toHaveAttribute('aria-invalid', 'false');
@@ -247,7 +248,7 @@ describe('asking for the change', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(message);
-    expect(alert).toHaveFocus();
+    await waitFor(() => expect(alert).toHaveFocus());
     expect(address()).toHaveValue('new@seleto.test');
     expect(password()).toHaveValue('my-password');
     expect(address()).toHaveAttribute('aria-invalid', 'false');
@@ -424,7 +425,7 @@ describe('confirming', () => {
     await userEvent.click(confirm());
 
     const notice = await screen.findByText(CHANGED);
-    expect(notice).toHaveFocus();
+    await waitFor(() => expect(notice).toHaveFocus());
     expect(screen.getByRole('status')).toContainElement(notice);
     expect(where()).toHaveTextContent('/signin');
     expect(getAuth().getState().status).toBe('signedOut');
@@ -440,7 +441,7 @@ describe('confirming', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(BAD_LINK);
     expect(alert).toHaveTextContent(/expired.*used.*replaced/);
-    expect(alert).toHaveFocus();
+    await waitFor(() => expect(alert).toHaveFocus());
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to sign in' })).toHaveAttribute(
       'href',
@@ -456,7 +457,7 @@ describe('confirming', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(TAKEN);
-    expect(alert).toHaveFocus();
+    await waitFor(() => expect(alert).toHaveFocus());
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(getAuth().getState().status).toBe('signedIn');
   });
@@ -473,7 +474,7 @@ describe('confirming', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(message);
-    expect(alert).toHaveFocus();
+    await waitFor(() => expect(alert).toHaveFocus());
 
     fetchFn.mockImplementation(async () => new Response(null, { status: 204 }));
     await userEvent.click(confirm());
