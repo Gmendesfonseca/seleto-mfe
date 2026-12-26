@@ -1,7 +1,8 @@
 import { act, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixtureCandidates } from './fixtures';
 import RankingPage from './RankingPage';
+import { getAuth } from '@seleto/auth';
 import { signInWithToken } from './test-auth';
 
 type Handler = (payload: unknown) => void;
@@ -202,5 +203,118 @@ describe('live application status', () => {
     unmount();
     expect(channel().leave).toHaveBeenCalled();
     expect(fake.sockets[0].disconnect).toHaveBeenCalled();
+  });
+});
+
+describe('live status reconnection', () => {
+  const fresh = jwt({ sub: 'user-1', companyId: 'company-7', n: 2 });
+  const expired = jwt({ sub: 'user-1', companyId: 'company-7', exp: 1 });
+  let refresh: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    fake.sockets.length = 0;
+    refresh = vi.fn(async () => Response.json({ accessToken: fresh, refreshToken: 'refresh-2' }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).endsWith('/auth/refresh')
+          ? refresh()
+          : Response.json(fixtureCandidates),
+      ),
+    );
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const tokens = () => fake.sockets.map((socket) => socket.opts.params.token);
+  const latest = () => fake.sockets.at(-1)!;
+  const fire = (event: string) => act(async () => latest().callbacks.get(event)?.({}));
+  const join = () => act(async () => latest().channels[0]!.joinCallbacks.get('ok')?.({}));
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  async function live(signedInToken = token) {
+    await renderLive({ token: signedInToken });
+    vi.useFakeTimers();
+  }
+
+  it('refreshes once when refused and reconnects with the new token after a delay', async () => {
+    await live();
+
+    await fire('close');
+    await wait(500);
+    expect(tokens()).toEqual([token]);
+    await wait(1000);
+
+    expect(tokens()).toEqual([token, fresh]);
+    expect(refresh).toHaveBeenCalledOnce();
+    await join();
+    expect(screen.getByTestId('live-indicator')).toHaveTextContent('live');
+  });
+
+  it('refreshes when the connection closes after the token expired', async () => {
+    await live(expired);
+    await fire('open');
+    await join();
+
+    await fire('close');
+    await wait(1500);
+
+    expect(tokens()).toEqual([expired, fresh]);
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it('reconnects with the same token while it is still valid', async () => {
+    await live();
+    await fire('open');
+    await join();
+
+    await fire('close');
+    await wait(1500);
+
+    expect(tokens()).toEqual([token, token]);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('does not refresh again while the server keeps refusing, and waits longer each time', async () => {
+    await live();
+
+    await fire('close');
+    await wait(1500);
+    await fire('close');
+    await wait(1500);
+    expect(fake.sockets).toHaveLength(2);
+    await wait(1000);
+
+    expect(fake.sockets).toHaveLength(3);
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it('stops, without a loop, when the expired token cannot be refreshed', async () => {
+    refresh.mockImplementation(async () => new Response(null, { status: 503 }));
+    await live(expired);
+
+    await fire('close');
+    await wait(600_000);
+
+    expect(fake.sockets).toHaveLength(1);
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(screen.getByTestId('live-indicator')).toHaveTextContent('offline');
+  });
+
+  it('connects again when the session is renewed after it had stopped', async () => {
+    refresh.mockImplementationOnce(async () => new Response(null, { status: 503 }));
+    await live(expired);
+    await fire('close');
+    await wait(5000);
+
+    await act(async () => {
+      const renewed = getAuth().renewAccessToken(expired);
+      await vi.advanceTimersByTimeAsync(500);
+      await renewed;
+    });
+
+    expect(tokens()).toEqual([expired, fresh]);
   });
 });
