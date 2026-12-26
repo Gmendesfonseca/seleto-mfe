@@ -103,11 +103,53 @@ VITE_USE_FIXTURES=true pnpm dev
 ```
 
 Open http://localhost:5173 and sign in with `company@seleto.test` or `candidate@seleto.test`
-(password `fixture-password`). The company sees the ranking at `/vacancies/demo/ranking` (five
-fixture candidates: Ana 73.32, Diego 60.59, Bruno 58.77, Carla 52.41, Elisa 42.41) and the
-marketplace at `/marketplace`; the candidate sees the open gigs. Nothing leaves the browser: sign-in,
+(password `fixture-password`). The company chooses among twelve fixture vacancies at `/vacancies`,
+sees the ranking at `/vacancies/demo/ranking` (five fixture candidates: Ana 73.32, Diego 60.59,
+Bruno 58.77, Carla 52.41, Elisa 42.41; the other vacancies have none) and the marketplace at
+`/marketplace`; the candidate sees the open gigs. Nothing leaves the browser: sign-in,
 the marketplace and its ledger balances are in-memory stand-ins that keep the same roles and ownership rules
 as the real services. Their data lasts until the page is reloaded.
+
+### Vacancies
+
+`/vacancies` lists the company's vacancies with their status, ten per page (`?page=`), and
+`/vacancies/:id/ranking` is the ranking of the chosen one. The host first reads
+`GET {VITE_API_URL}/vacancies/:id`, so an invalid id or another company's vacancy gets a clear
+message and no ranking. A configured vacancy id (`SELETO_VACANCY_ID`) stays linked in the sidebar as
+the default.
+
+### Lists and names
+
+Open gigs, my gigs, my bids and the bids of a gig have a "Load more" button, following the API's
+cursors (`before=<last id>` for the newest-first lists, `after=<last id>` for the bids of a gig). The
+API sends 100 items per page and no total, so the button stays while the last page was full. Loaded
+pages are kept while moving between marketplace screens and are all read again after an action; the
+requests of a list run one at a time, so a page asked for before an action cannot overwrite what was
+read after it.
+
+The bids of a gig show the candidate's name from `GET {VITE_API_URL}/persons/:id`, which the API
+allows only for people who applied to one of the company's vacancies. Everyone else shows as
+`Candidate <id prefix>`. The list does not wait for names; each person is looked up once, four at a
+time, and the answers are forgotten when the user signs out or changes.
+
+### Sessions
+
+- The access token lives in memory and lasts 15 minutes; the refresh token is in `sessionStorage`
+  and rotates on every use.
+- Only a `400` or `401` from `/auth/refresh` ends a session. A `429`, a `5xx` or a network failure
+  keeps it: the request shows a retryable error, and a page load offers "Try again" instead of the
+  sign-in form.
+- Signing out ends the local session at once, then renews an expired access token so that the server
+  session can be ended too.
+- A duplicated tab starts with a copy of the refresh token, and the API treats a late reuse of a
+  rotated one as theft. Tabs therefore tell each other about rotations over a `BroadcastChannel`, and
+  ask before refreshing; a tab adopts a new token only if it holds the very token that was rotated,
+  so separate sessions stay separate. Signing out ends every tab of that session. A Web Lock was not
+  used because the new token has to travel between tabs anyway, without touching `localStorage`, and
+  the API's ten-second grace period already covers two tabs refreshing at the same moment.
+- The live status socket reads the current token at each connection. When it is refused, or closes
+  after the token expired, the token is renewed once and it reconnects with growing delays; if the
+  renewal fails it waits for another request to renew the session.
 
 ### Money screens
 
@@ -140,7 +182,8 @@ pnpm dev
 Sign in with a real account: the host posts to `{VITE_API_URL}/auth/signin`, keeps the access token
 in memory and the refresh token in `sessionStorage`, and the remotes call the API with it. The dev
 server proxies `/marketplace-api/*` to `MARKETPLACE_UPSTREAM` (default `http://localhost:3000`),
-the same path the image exposes. The ranking remote calls `GET {VITE_API_URL}/vacancies/:id/best-candidates?limit=20`.
+the same path the image exposes. The ranking remote calls `GET {VITE_API_URL}/vacancies/:id/best-candidates?limit=20`, the host
+`GET {VITE_API_URL}/vacancies`, and the marketplace remote `GET {VITE_API_URL}/persons/:id`.
 
 ### Docker image
 
@@ -157,13 +200,13 @@ The API base URL and the upstream are read when the container starts: the first 
 `/config.js`, the last one into nginx's proxy rules (the build-time `VITE_*` values stay as the
 fallback for dev and previews).
 
-| Variable                          | Meaning                                                                                |
-| --------------------------------- | -------------------------------------------------------------------------------------- |
-| `SELETO_API_URL`                  | API base URL as the browser reaches it. Fixtures are used while it is unset            |
-| `SELETO_USE_FIXTURES`             | `true` or `false`, overrides the default above                                         |
-| `SELETO_VACANCY_ID`               | Vacancy the sidebar link opens (defaults to the first one the API lists after sign-in) |
-| `SELETO_NOTIFICATIONS_SOCKET_URL` | Phoenix socket for live status updates, e.g. `ws://localhost:15400/socket`             |
-| `SELETO_MARKETPLACE_URL`          | Marketplace base URL as the container reaches it, e.g. `http://marketplace:3000`       |
+| Variable                          | Meaning                                                                          |
+| --------------------------------- | -------------------------------------------------------------------------------- |
+| `SELETO_API_URL`                  | API base URL as the browser reaches it. Fixtures are used while it is unset      |
+| `SELETO_USE_FIXTURES`             | `true` or `false`, overrides the default above                                   |
+| `SELETO_VACANCY_ID`               | Default vacancy linked in the sidebar, next to the list of all of them           |
+| `SELETO_NOTIFICATIONS_SOCKET_URL` | Phoenix socket for live status updates, e.g. `ws://localhost:15400/socket`       |
+| `SELETO_MARKETPLACE_URL`          | Marketplace base URL as the container reaches it, e.g. `http://marketplace:3000` |
 
 `SELETO_API_TOKEN`, `SELETO_LOGIN_EMAIL`, `SELETO_LOGIN_PASSWORD` and `SELETO_API_INTERNAL_URL` are
 gone: users sign in on the host's page instead of the container signing in at start.
@@ -206,12 +249,13 @@ socket URL, or in fixture mode, no socket is opened.
 | `pnpm --filter <app> dev:standalone` | A remote on its own, with fixture data (`ranking` or `marketplace`)      |
 | `pnpm lint` / `pnpm format:check`    | oxlint / oxfmt                                                           |
 | `pnpm typecheck`                     | Builds the remotes, serves them while the host consumes their types, tsc |
-| `pnpm test`                          | Vitest: auth package, marketplace screens and forms, ranking             |
+| `pnpm test`                          | Vitest: auth package, host, marketplace screens and forms, ranking       |
 | `pnpm test:e2e`                      | Builds the apps (fixtures on), serves previews, runs Playwright          |
 
 The marketplace harness holds one example gig per escrow state. It signs in as the company; open
 `http://localhost:3002/?as=candidate` for the candidate's side. The "in progress" examples are never
-confirmed, so they also show the timeout.
+confirmed, so they also show the timeout. It also holds more than one page of every list, and a
+"Popular gig" whose bids come from candidates with readable and with refused names.
 
 `pnpm test:e2e` needs a Chromium for the pinned Playwright version. If none is cached, run
 `pnpm exec playwright install chromium`.
@@ -224,6 +268,9 @@ confirmed, so they also show the timeout.
   hook, which every `react-dom` evaluation calls into), a hook inside the remote works through the
   host's renderer, and the remote downloads no fallback copy of `react-dom`.
 - With the remote blocked, the host shows its error boundary and the shell keeps working.
+- Vacancies, load more and sign-out: the choice is in the URL and survives a reload; "Load more"
+  adds the next page and keeps the focus (against a stubbed API); signing out with an expired access
+  token still ends the server session; signing out ends a duplicated tab.
 - Sign-in: a wrong password is announced and focused, the access token never reaches storage (only
   the refresh token does), a reload restores the session, a sign-out clears it, and the navigation
   follows the role in the token.
@@ -275,8 +322,8 @@ All package versions are pinned exactly (the GitHub Actions in CI use major tags
   public `openapi.json` types this endpoint's items as a bare `object`, so the field names could
   not be checked against the schema. The backend also declares `minScore` as a required query
   parameter, which this client does not send because the brief asks for `limit` only.
-- The API returns `personId`, not a name. Real data is shown as `Candidate <id prefix>`; the
-  fixtures carry an extra `displayName`.
+- Names are limited by the API: a company reads only the people who applied to one of its
+  vacancies, so a bidder who did not apply shows as `Candidate <id prefix>`.
 - The remote URLs are build-time values of the host (`VITE_RANKING_ENTRY`, default
   `http://localhost:3001/mf-manifest.json`, and `VITE_MARKETPLACE_ENTRY`, default
   `http://localhost:3002/mf-manifest.json`), and each remote's public URL is fixed at its build
@@ -288,8 +335,14 @@ All package versions are pinned exactly (the GitHub Actions in CI use major tags
 - Types are fetched while the host builds. If the remote is unreachable then, the build still
   succeeds without types (see [docs/upstream-notes.md](docs/upstream-notes.md)).
 - Only Chromium is covered by the e2e test.
-- Pagination and vacancy selection are out of scope. The sidebar links to one vacancy: the configured
-  one, or the first the API lists.
+- The lists have no total. When the number of items is an exact multiple of the page size, the last
+  "Load more" brings nothing.
+- "Your bid" on an open gig's card only knows the pages of "My bids" loaded so far. The gig page
+  reads them all until it finds the bid.
+- A sign-out while the identity API is unreachable ends the local session only; the server session
+  then lasts until its refresh token expires.
+- A tab that was discarded by the browser after every other tab of its session was closed cannot
+  learn about rotations it missed, and the API may then end that session.
 
 ## License
 
