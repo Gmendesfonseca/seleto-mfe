@@ -2,35 +2,24 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { FormError } from './FormError';
 import type { PasswordError, PasswordSource } from './passwordApi';
+import { useSubmit } from './useSubmit';
 
 export function ForgotPassword({ source }: { source: PasswordSource }) {
-  const [problem, setProblem] = useState<PasswordError | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { problem, busy, submit } = useSubmit<PasswordError>();
   const [sent, setSent] = useState(false);
-  const sending = useRef(false);
   const sentRef = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     if (sent) sentRef.current?.focus();
   }, [sent]);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    // A second submit can arrive before the disabled button is on screen.
-    if (sending.current) return;
-    sending.current = true;
     const email = String(new FormData(event.currentTarget).get('email')).trim();
-    setBusy(true);
-    setProblem(null);
-    try {
+    void submit(async () => {
       await source.requestLink(email);
       setSent(true);
-    } catch (error) {
-      setProblem(error as PasswordError);
-    } finally {
-      sending.current = false;
-      setBusy(false);
-    }
+    });
   }
 
   return (
@@ -44,7 +33,7 @@ export function ForgotPassword({ source }: { source: PasswordSource }) {
         )}
       </output>
       {!sent && (
-        <form onSubmit={submit} className="signin__form">
+        <form onSubmit={send} className="signin__form">
           {problem && <FormError id="forgot-error" problem={problem} />}
           <label htmlFor="forgot-email">Email</label>
           <input
