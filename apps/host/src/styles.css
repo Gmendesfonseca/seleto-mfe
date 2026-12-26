@@ -78,7 +78,9 @@ body {
 }
 .shell__sidebar a:focus-visible,
 .button:focus-visible,
-.signin input:focus-visible {
+.signin input:focus-visible,
+.signin a:focus-visible,
+.signin [tabindex]:focus-visible {
   outline: 3px solid #f5a524;
   outline-offset: 2px;
 }
@@ -133,6 +135,13 @@ body {
 .signin h1 {
   margin-top: 0;
 }
+.signin__status {
+  display: block;
+}
+.signin__status span {
+  display: block;
+  margin-bottom: 16px;
+}
 .signin__form {
   display: grid;
   gap: 8px;
@@ -149,6 +158,20 @@ body {
 }
 .signin__form .button {
   margin-top: 8px;
+}
+.signin__form .signin__show {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.signin__form .signin__show input {
+  min-height: 0;
+}
+.signin__hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
 }
 .signin__error {
   margin: 0 0 8px;

@@ -1,6 +1,6 @@
 import { AuthError, getAuth, useAuthState } from '@seleto/auth';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 
 export function SignIn() {
   const { status } = useAuthState();
@@ -8,7 +8,12 @@ export function SignIn() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const errorRef = useRef<HTMLParagraphElement>(null);
-  const from = (location.state as { from?: string } | null)?.from ?? '/';
+  const { from = '/', notice } = (location.state ?? {}) as { from?: string; notice?: string };
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    noticeRef.current?.focus();
+  }, [notice]);
 
   useEffect(() => {
     if (error) errorRef.current?.focus();
@@ -33,6 +38,13 @@ export function SignIn() {
   return (
     <section className="signin" aria-labelledby="signin-title">
       <h1 id="signin-title">Sign in</h1>
+      <output className="signin__status">
+        {notice && (
+          <span ref={noticeRef} tabIndex={-1}>
+            {notice}
+          </span>
+        )}
+      </output>
       <form onSubmit={submit} className="signin__form">
         {error && (
           <p ref={errorRef} role="alert" tabIndex={-1} className="signin__error">
@@ -61,6 +73,9 @@ export function SignIn() {
           {busy ? 'Signing in...' : 'Sign in'}
         </button>
       </form>
+      <p>
+        <Link to="/forgot-password">Forgot your password?</Link>
+      </p>
     </section>
   );
 }
