@@ -83,9 +83,7 @@ describe('choosing a vacancy', () => {
     app('/vacancies');
     await userEvent.click(await screen.findByRole('link', { name: /Product Designer/ }));
 
-    expect(
-      await screen.findByText('Ranking remote for fixture-vacancy-2'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Ranking remote for fixture-vacancy-2')).toBeInTheDocument();
     expect(screen.getByTestId('where')).toHaveTextContent('/vacancies/fixture-vacancy-2/ranking');
     expect(screen.getByText(/Product Designer/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Choose another vacancy' })).toHaveAttribute(

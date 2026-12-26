@@ -327,10 +327,7 @@ describe('tabs that share a copied refresh token', () => {
   it('end the tabs of the same session, known by the session id, and no other', async () => {
     const channel = bus();
     const first = await signedIn({ '/auth/logout': logoutRoute }, { channel: channel() });
-    const sameSession = await signedIn(
-      { '/auth/signin': () => tokens(7) },
-      { channel: channel() },
-    );
+    const sameSession = await signedIn({ '/auth/signin': () => tokens(7) }, { channel: channel() });
     const otherSession = await signedIn(
       { '/auth/signin': () => tokens(8, 900, 'session-2') },
       { channel: channel() },

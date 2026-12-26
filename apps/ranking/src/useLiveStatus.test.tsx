@@ -209,17 +209,17 @@ describe('live application status', () => {
 describe('live status reconnection', () => {
   const fresh = jwt({ sub: 'user-1', companyId: 'company-7', n: 2 });
   const expired = jwt({ sub: 'user-1', companyId: 'company-7', exp: 1 });
-  let refresh: ReturnType<typeof vi.fn>;
+  let refresh: ReturnType<typeof vi.fn<() => Promise<Response>>>;
 
   beforeEach(() => {
     fake.sockets.length = 0;
-    refresh = vi.fn(async () => Response.json({ accessToken: fresh, refreshToken: 'refresh-2' }));
+    refresh = vi.fn<() => Promise<Response>>(async () =>
+      Response.json({ accessToken: fresh, refreshToken: 'refresh-2' }),
+    );
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL) =>
-        String(input).endsWith('/auth/refresh')
-          ? refresh()
-          : Response.json(fixtureCandidates),
+        String(input).endsWith('/auth/refresh') ? refresh() : Response.json(fixtureCandidates),
       ),
     );
   });

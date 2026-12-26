@@ -34,8 +34,8 @@ export function VacancyGate({
   return (
     <>
       <p className="vacancies__chosen">
-        <strong>{state.data.title}</strong>{' '}
-        <span className="shell__tag">{state.data.status}</span> {chooseAnother}
+        <strong>{state.data.title}</strong> <span className="shell__tag">{state.data.status}</span>{' '}
+        {chooseAnother}
       </p>
       {children}
     </>
