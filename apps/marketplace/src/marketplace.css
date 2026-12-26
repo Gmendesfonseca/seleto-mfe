@@ -176,3 +176,10 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.mkt-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}

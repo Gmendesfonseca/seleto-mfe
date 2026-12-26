@@ -66,6 +66,7 @@ export function fakeGateway(overrides: Partial<MarketplaceGateway> = {}): Market
       throw new Error('payoutEscrow not stubbed');
     },
     getBalances: async (gigId) => balances(gigId),
+    getPersonName: async () => null,
     ...overrides,
   };
 }

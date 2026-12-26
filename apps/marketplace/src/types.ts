@@ -69,5 +69,7 @@ export interface BidInput {
 export interface MarketplaceModuleProps {
   /** Same-origin prefix that reaches the marketplace API. */
   marketplaceApiUrl?: string;
+  /** Identity API, where candidate names are read. Without it bids show a short id. */
+  apiUrl?: string;
   useFixtures?: boolean;
 }

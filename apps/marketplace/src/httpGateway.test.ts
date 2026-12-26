@@ -125,3 +125,40 @@ describe('http gateway escrow', () => {
     expect(result.payoutStatus).toBe('pending');
   });
 });
+
+describe('http gateway cursors and names', () => {
+  const gateway = createHttpGateway('/marketplace-api', 'http://api.test/api/v1/');
+  const urls = () => authFetch.mock.calls.map((call) => call[0]);
+
+  beforeEach(() => authFetch.mockImplementation(async () => reply(200, [])));
+
+  it('sends the cursor the API expects for each list', async () => {
+    await gateway.listGigs(9);
+    await gateway.listMyGigs(8);
+    await gateway.listMyBids(7);
+    await gateway.listBids(4, 6);
+
+    expect(urls()).toEqual([
+      '/marketplace-api/gigs?before=9',
+      '/marketplace-api/gigs?mine=true&before=8',
+      '/marketplace-api/bids/mine?before=7',
+      '/marketplace-api/gigs/4/bids?after=6',
+    ]);
+  });
+
+  it('reads a name from the identity API', async () => {
+    authFetch.mockResolvedValue(reply(200, { id: 'p 1', user: { name: 'Ana Souza' } }));
+    await expect(gateway.getPersonName('p 1')).resolves.toBe('Ana Souza');
+    expect(urls()).toEqual(['http://api.test/api/v1/persons/p%201']);
+  });
+
+  it('reports a refusal as a forbidden API error', async () => {
+    authFetch.mockResolvedValue(reply(403, { message: 'no' }));
+    await expect(gateway.getPersonName('p1')).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('asks nothing when no identity API is configured', async () => {
+    await expect(createHttpGateway('/marketplace-api').getPersonName('p1')).resolves.toBeNull();
+    expect(authFetch).not.toHaveBeenCalled();
+  });
+});

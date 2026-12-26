@@ -1,5 +1,6 @@
 import { getAuth } from '@seleto/auth';
 import { ApiError, type MarketplaceGateway } from './gateway';
+import { PAGE_SIZE } from './pagedList';
 import type { Bid, Escrow, Gig, MyBid } from './types';
 
 export const FIXTURE_SETTLE_MS = 1200;
@@ -118,8 +119,51 @@ function seedStates(gigs: Gig[], bids: Bid[], escrows: FixtureEscrow[]) {
   });
 }
 
+const profile = (n: number) => `${n.toString(16).padStart(8, '0')}-0000-4000-8000-000000000000`;
+
+/**
+ * More than a page of every list, and candidates whose names the company may and may not read: only
+ * those who applied to one of its vacancies are readable.
+ */
+function seedPages(gigs: Gig[], bids: Bid[], names: Map<string, string>) {
+  const count = PAGE_SIZE + 5;
+  let gigId = Math.max(...gigs.map((g) => g.id));
+  let bidId = Math.max(0, ...bids.map((b) => b.id));
+  const add = (companyId: string, title: string) => {
+    gigs.push({
+      id: ++gigId,
+      companyId,
+      title,
+      description: `An example gig: ${title.toLowerCase()}.`,
+      budgetCents: 100000,
+      currency: 'BRL',
+      status: 'open',
+    });
+    return gigId;
+  };
+  const bidOn = (gig: number, profileId: string) =>
+    bids.push({
+      id: ++bidId,
+      gigId: gig,
+      profileId,
+      amountCents: 90000,
+      message: null,
+      status: 'pending',
+    });
+
+  for (let n = 1; n <= count; n++)
+    bidOn(add('other-company', `Open task ${n}`), 'fixture-candidate');
+  for (let n = 1; n <= count; n++) add('fixture-company', `Own task ${n}`);
+  const popular = add('fixture-company', 'Popular gig');
+  bidOn(popular, 'fixture-candidate');
+  for (let n = 1; n <= count; n++) {
+    bidOn(popular, profile(n));
+    if (n % 2 === 0) names.set(profile(n), `Applicant ${n}`);
+  }
+}
+
 /** In-memory stand-in for the marketplace and the ledger. It enforces the same roles and ownership as the API. */
-export function createFixtureGateway({ seeded = false } = {}): MarketplaceGateway {
+export function createFixtureGateway({ seeded = false, bulk = false } = {}): MarketplaceGateway {
   const gigs: Gig[] = [
     {
       id: 1,
@@ -134,8 +178,15 @@ export function createFixtureGateway({ seeded = false } = {}): MarketplaceGatewa
   const bids: Bid[] = [];
   const escrows: FixtureEscrow[] = [];
   if (seeded) seedStates(gigs, bids, escrows);
+  const names = new Map([['fixture-candidate', 'Camila Rocha']]);
+  if (bulk) seedPages(gigs, bids, names);
   let nextGig = gigs.length + 1;
   let nextBid = bids.length + 1;
+  const newestFirst = <T extends { id: number }>(items: T[], before?: number) =>
+    items
+      .filter((item) => before === undefined || item.id < before)
+      .sort((a, b) => b.id - a.id)
+      .slice(0, PAGE_SIZE);
 
   const claims = () => {
     const session = getAuth().getState().session;
@@ -173,26 +224,23 @@ export function createFixtureGateway({ seeded = false } = {}): MarketplaceGatewa
   };
 
   return {
-    async listGigs() {
-      return gigs.filter((g) => g.status === 'open').map((g) => ({ ...g }));
+    async listGigs(before) {
+      const open = gigs.filter((g) => g.status === 'open');
+      return newestFirst(open, before).map((g) => ({ ...g }));
     },
-    async listMyGigs() {
+    async listMyGigs(before) {
       const companyId = requireCompany();
-      return gigs
-        .filter((g) => g.companyId === companyId)
-        .sort((a, b) => b.id - a.id)
-        .map((g) => ({ ...g }));
+      const own = gigs.filter((g) => g.companyId === companyId);
+      return newestFirst(own, before).map((g) => ({ ...g }));
     },
-    async listMyBids() {
+    async listMyBids(before) {
       const { companyId, profileId } = claims();
       if (companyId || !profileId) throw new ApiError(403, 'forbidden');
-      return bids
-        .filter((b) => b.profileId === profileId)
-        .sort((a, b) => b.id - a.id)
-        .map((b): MyBid => {
-          const { id, title, status } = gigs.find((g) => g.id === b.gigId)!;
-          return { ...b, gig: { id, title, status } };
-        });
+      const own = bids.filter((b) => b.profileId === profileId);
+      return newestFirst(own, before).map((b): MyBid => {
+        const { id, title, status } = gigs.find((g) => g.id === b.gigId)!;
+        return { ...b, gig: { id, title, status } };
+      });
     },
     async createGig({ title, description, budgetCents }) {
       const gig: Gig = {
@@ -207,9 +255,19 @@ export function createFixtureGateway({ seeded = false } = {}): MarketplaceGatewa
       gigs.push(gig);
       return { ...gig };
     },
-    async listBids(gigId) {
+    async listBids(gigId, after) {
       const { id } = ownGig(gigId);
-      return bids.filter((b) => b.gigId === id).map((b) => ({ ...b }));
+      return bids
+        .filter((b) => b.gigId === id && (after === undefined || b.id > after))
+        .sort((a, b) => a.id - b.id)
+        .slice(0, PAGE_SIZE)
+        .map((b) => ({ ...b }));
+    },
+    async getPersonName(profileId) {
+      requireCompany();
+      const name = names.get(profileId);
+      if (!name) throw new ApiError(403, 'forbidden');
+      return name;
     },
     async createBid(gigId, { amountCents, message }) {
       const { companyId, profileId } = claims();
