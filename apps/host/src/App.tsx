@@ -1,15 +1,19 @@
 import { getAuth, useAuthState, type Role } from '@seleto/auth';
 import { useEffect, type ReactNode } from 'react';
-import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useMatch } from 'react-router-dom';
 import { config, defaultVacancyId } from './config';
+import { ForgotPassword } from './ForgotPassword';
 import { MarketplaceRoute } from './MarketplaceRoute';
+import { createPasswordSource } from './passwordApi';
 import { RankingRoute } from './RankingRoute';
+import { ResetPassword } from './ResetPassword';
 import { SessionUnavailable } from './SessionUnavailable';
 import { SignIn } from './SignIn';
 import { createVacancySource } from './vacancyApi';
 import { VacancyList } from './VacancyList';
 
 const vacancies = createVacancySource(config);
+const passwords = createPasswordSource(config);
 
 function Home({ role }: { role: Role }) {
   return (
@@ -133,6 +137,20 @@ function Shell() {
 export function App() {
   const auth = useAuthState();
   const { status } = auth;
+  const forgot = useMatch('/forgot-password');
+  const reset = useMatch('/reset-password/*');
+  // Decided before the session is looked at: these pages work whatever state it is in.
+  if (forgot || reset) {
+    return (
+      <main className="signin-page">
+        {reset ? (
+          <ResetPassword source={passwords} linkKey={reset.params['*'] ?? ''} />
+        ) : (
+          <ForgotPassword source={passwords} />
+        )}
+      </main>
+    );
+  }
   if (auth.status === 'unavailable') return <SessionUnavailable message={auth.message} />;
   return (
     <Routes>

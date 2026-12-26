@@ -151,6 +151,25 @@ time, and the answers are forgotten when the user signs out or changes.
   after the token expired, the token is renewed once and it reconnects with growing delays; if the
   renewal fails it waits for another request to renew the session.
 
+### Password reset
+
+"Forgot your password?" on the sign-in page opens `/forgot-password`, which answers the same way
+for any address. The e-mailed link is `<app>/reset-password/<key>`; a key lasts one hour and works
+once. Both pages work signed in or out and do not wait for the session.
+
+- The key is taken out of the address bar and the history entry as soon as it is read and is then
+  held in memory only. **Reloading the page therefore loses it**: the page says the link does not
+  work and offers to ask for a new one (the e-mailed link itself still works until it is used or
+  expires).
+- The page sets `<meta name="referrer" content="no-referrer">`, so no request repeats the address in
+  a `Referer`, and the image does not write `/reset-password/...` to nginx's access log. A proxy or
+  CDN in front of the app has to be configured the same way.
+- A successful change ends the local session, in every tab of it, before going back to sign-in. The
+  API ends the account's other sessions.
+
+In fixture mode `/reset-password/fixture-good-key` is a good key and any other one is bad. Nothing
+is e-mailed and the fixture password does not change.
+
 ### Money screens
 
 Money moves only by decision of the party that gives it up, and the screens follow the marketplace's
@@ -183,7 +202,10 @@ Sign in with a real account: the host posts to `{VITE_API_URL}/auth/signin`, kee
 in memory and the refresh token in `sessionStorage`, and the remotes call the API with it. The dev
 server proxies `/marketplace-api/*` to `MARKETPLACE_UPSTREAM` (default `http://localhost:3000`),
 the same path the image exposes. The ranking remote calls `GET {VITE_API_URL}/vacancies/:id/best-candidates?limit=20`, the host
-`GET {VITE_API_URL}/vacancies`, and the marketplace remote `GET {VITE_API_URL}/persons/:id`.
+`GET {VITE_API_URL}/vacancies`, and the marketplace remote `GET {VITE_API_URL}/persons/:id`. The
+password pages send `PATCH {VITE_API_URL}/auth/forgot-password`, `/auth/password` and
+`/auth/reset-password`; the API's `FRONTEND_URL` has to be this app's address so that its e-mails
+link here.
 
 ### Docker image
 
@@ -271,6 +293,9 @@ confirmed, so they also show the timeout. It also holds more than one page of ev
 - Vacancies, load more and sign-out: the choice is in the URL and survives a reload; "Load more"
   adds the next page and keeps the focus (against a stubbed API); signing out with an expired access
   token still ends the server session; signing out ends a duplicated tab.
+- Password reset: the same answer for any address; the key leaves the address and the history and no
+  request after the first repeats it; a bad key and a reload explain themselves; one request on a
+  double click, after which a duplicated tab is signed out; both pages fit at 375px.
 - Sign-in: a wrong password is announced and focused, the access token never reaches storage (only
   the refresh token does), a reload restores the session, a sign-out clears it, and the navigation
   follows the role in the token.
@@ -334,6 +359,8 @@ All package versions are pinned exactly (the GitHub Actions in CI use major tags
   for a harness with fixture data.
 - Types are fetched while the host builds. If the remote is unreachable then, the build still
   succeeds without types (see [docs/upstream-notes.md](docs/upstream-notes.md)).
+- The browser's own list of visited pages may keep a reset link that was opened; the app can only
+  rewrite the current history entry.
 - Only Chromium is covered by the e2e test.
 - The lists have no total. When the number of items is an exact multiple of the page size, the last
   "Load more" brings nothing.
