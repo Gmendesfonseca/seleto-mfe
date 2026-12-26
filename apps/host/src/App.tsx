@@ -1,7 +1,10 @@
 import { getAuth, useAuthState, type Role } from '@seleto/auth';
 import { useEffect, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useMatch } from 'react-router-dom';
+import { ChangeEmail } from './ChangeEmail';
 import { config, defaultVacancyId } from './config';
+import { ConfirmEmail } from './ConfirmEmail';
+import { createEmailSource } from './emailApi';
 import { ForgotPassword } from './ForgotPassword';
 import { MarketplaceRoute } from './MarketplaceRoute';
 import { createPasswordSource } from './passwordApi';
@@ -14,6 +17,7 @@ import { VacancyList } from './VacancyList';
 
 const vacancies = createVacancySource(config);
 const passwords = createPasswordSource(config);
+const emails = createEmailSource(config);
 
 function Home({ role }: { role: Role }) {
   return (
@@ -106,6 +110,7 @@ function Shell() {
           </NavLink>
         )}
         <NavLink to="/marketplace">Marketplace</NavLink>
+        <NavLink to="/account/email">Change email address</NavLink>
       </nav>
       <main id="content" className="shell__content">
         <Routes>
@@ -126,6 +131,7 @@ function Shell() {
               </RequireRole>
             }
           />
+          <Route path="/account/email" element={<ChangeEmail source={emails} />} />
           <Route path="/marketplace/*" element={<MarketplaceRoute />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
@@ -139,7 +145,15 @@ export function App() {
   const { status } = auth;
   const forgot = useMatch('/forgot-password');
   const reset = useMatch('/reset-password/*');
+  const change = useMatch('/change-email/*');
   // Decided before the session is looked at: these pages work whatever state it is in.
+  if (change) {
+    return (
+      <main className="signin-page">
+        <ConfirmEmail source={emails} linkKey={change.params['*'] ?? ''} />
+      </main>
+    );
+  }
   if (forgot || reset) {
     return (
       <main className="signin-page">

@@ -173,6 +173,11 @@ body {
   color: var(--muted);
   font-size: 0.875rem;
 }
+.signin__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
 .signin__error {
   margin: 0 0 8px;
   color: var(--danger);
